@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DraftLine CAD</title>
+<title>Pcad</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -659,7 +659,7 @@ function pushU(){undoS.push(snap());if(undoS.length>150)undoS.shift();redoS=[];d
 function load(js){const d=JSON.parse(js);if(Array.isArray(d))ents=d;else{ents=d.e;blocks=d.b||{}}sel.clear();dirty=true;title()}
 const mk=o=>({...o,col:curCol,layer:curLayer,lt:curLt});
 function replace(olds,news){const m=new Map(olds.map((o,i)=>[o,news[i]]));ents=ents.map(e=>m.get(e)||e);sel=new Set(news)}
-function title(){$('#fname').textContent=fname+(dirty?'*':'');document.title=fname.replace(/\.dxf$/i,'')+' — DraftLine CAD'}
+function title(){$('#fname').textContent=fname+(dirty?'*':'');document.title=fname.replace(/\.dxf$/i,'')+' — Pcad'}
 
 const CMD={
  async line(){let p0=await pt('ระบุจุดแรก'),first=p0,prev=p0,made=[];lastPt=p0;pushU();
@@ -1052,7 +1052,7 @@ const IC={line:'<path d="M4 20 20 4"/><circle cx="4" cy="20" r="1.5"/><circle cx
  ext:'<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="8" y="8" width="8" height="8"/>',layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',tools:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/>'};
 const ic=k=>`<svg class="i" viewBox="0 0 24 24">${IC[k]}</svg>`;
 const QAT=[['new','ใหม่','new'],['open','เปิด','open'],['save','บันทึก DXF','save'],['export','ส่งออก PDF (A4)','#pdf4'],['plot','พิมพ์ / PDF ตามสเกล (Ctrl+P)','plot'],0,['undo','เลิกทำ (Ctrl+Z)','undo'],['redo','ทำซ้ำ (Ctrl+Y)','redo'],0,['ext','ซูมทั้งหมด','zoom e'],['pan','เลื่อนมุมมอง','pan'],['zoom','ซูมหน้าต่าง','zoom w'],0,['dist','วัดระยะ','dist'],['tools','แสดง/ซ่อนชุดเครื่องมือ','#L'],['layers','แสดง/ซ่อนเลเยอร์และคุณสมบัติ','#R'],0,['help','คำสั่งทั้งหมด','help']];
-$('#qat').innerHTML=QAT.map(q=>q?`<button class="qb" data-run="${q[2]}"${q[2]==='pan'?' data-c="pan"':''} title="${q[1]}" aria-label="${q[1]}">${ic(q[0])}</button>`:'<span class="qs"></span>').join('')+'<span class="brand">DraftLine CAD</span>';
+$('#qat').innerHTML=QAT.map(q=>q?`<button class="qb" data-run="${q[2]}"${q[2]==='pan'?' data-c="pan"':''} title="${q[1]}" aria-label="${q[1]}">${ic(q[0])}</button>`:'<span class="qs"></span>').join('')+'<span class="brand">Pcad</span>';
 const SECS=[['วาด',[['line','เส้นตรง (L)'],['pline','เส้นต่อเนื่อง (PL)'],['circle','วงกลม (C)'],['rect','สี่เหลี่ยม (REC)']],[['arc','ส่วนโค้ง 3 จุด (A)'],['polygon','รูปหลายเหลี่ยม (POL)']]],
  ['แก้ไข',[['move','ย้าย (M)']],[['trim','ตัดเส้น (TR)'],['extend','ยืดเส้น (EX)'],['fillet','ลบมุมโค้ง (F)'],['chamfer','ลบมุมตรง (CHA)'],['break','แบ่งเส้น (BR)'],['stretch','ยืดด้วยกรอบ (S)'],['copy','คัดลอก (CO)'],['rotate','หมุน (RO)'],['scale','ย่อ/ขยาย (SC)'],['mirror','สะท้อน (MI)'],['offset','ออฟเซ็ต (O)'],['explode','แยกเส้นต่อเนื่อง (X)'],['erase','ลบ (E)']]],
  ['บอกขนาด',[['dimlinear','บอกขนาดเชิงเส้น (DLI)'],['dimaligned','บอกขนาดแนวเอียง (DAL)'],['dimradius','บอกรัศมี (DRA)'],['dimangular','บอกมุม (DAN)']],[['dimdiameter','บอกเส้นผ่านศูนย์กลาง (DDI)'],['leader','เส้นชี้พร้อมข้อความ (LE)']]],
