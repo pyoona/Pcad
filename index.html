@@ -1155,7 +1155,10 @@ function fromDXF(txt){const L=txt.split(/\r?\n/),list=[];let cu=null;
  const G=(o,c,d)=>{const r=o.g.find(x=>x[0]===c);return r?r[1]:d},N=(o,c,d=0)=>{const v=parseFloat(G(o,c));return isNaN(v)?d:v},has=(o,c)=>o.g.some(x=>x[0]===c);
  const ok=c=>COLS[c]?c:7,ltN=v=>{v=(v||'').toUpperCase();return LT[v]?v:v==='BYBLOCK'?'BYBLOCK':null};
  const colr=o=>{const c=Math.abs(N(o,62,256));return c===256?256:c===0?0:ok(c)};
- const clean=s=>s.replace(/\\P/g,'\n').replace(/\\[A-OQ-Za-oq-z][^;\\]*;/g,'').replace(/[{}]/g,'').replace(/\\([\\{}])/g,'$1');
+ const clean=s=>s.replace(/\\P/g,'\n').replace(/\\~/g,' ').replace(/\\S([^;]*);/g,(m,a)=>a.replace(/[\^#]/g,'/')).replace(/\\[ACcFfHhQTWp][^;\\]*;/g,'').replace(/\\[LlOoKkNnX]/g,'').replace(/[{}]/g,'').replace(/\\([\\{}])/g,'$1');
+ const wrapW=(t,h,W)=>{if(!(W>0))return t.split('\n');const out=[];for(const par of t.split('\n')){let cur='';for(const w of par.split(' ')){const nx=cur?cur+' '+w:w;if(cur&&measureW(nx,h)>W*1.02){out.push(cur);cur=w}else cur=nx}out.push(cur)}return out};
+ const mkTxt=(q,h,rot,lines,ha,y0,col,layer)=>{const R=rad(rot),u={x:Math.cos(R),y:Math.sin(R)},v={x:-u.y,y:u.x},ls=1.6*h,at=(x,y)=>({x:q.x+u.x*x+v.x*y,y:q.y+u.y*x+v.y*y});
+  if(!ha)return[{t:'text',p:at(0,y0),h,s:lines.join('\n'),rot,col,layer}];return lines.map((l,i)=>({t:'text',p:at(-measureW(l,h)*ha/2,y0-i*ls),h,s:l,rot,col,layer})).filter(e=>e.s.trim())};
  const sk=k=>skip[k]=(skip[k]||0)+1;const skipB=n=>/^\*(D|MODEL_SPACE|PAPER_SPACE)/i.test(n);
  const parseHatch=o=>{const g=o.g;let i=0;const nx=c=>{while(i<g.length&&g[i][0]!==c)i++;return i<g.length?g[i++][1]:null},rd=()=>g[i++];
   const loops=[];const np=+nx(91)||0;
@@ -1189,9 +1192,12 @@ function fromDXF(txt){const L=txt.split(/\r?\n/),list=[];let cu=null;
    case'POLYLINE':poly={pts:[],closed:(N(o,70)&1)===1,col,layer,lt:ltN(G(o,6)),tgt};break;
    case'VERTEX':if(poly)poly.pts.push({x:N(o,10),y:N(o,20),b:N(o,42)});break;
    case'SEQEND':if(poly&&poly.pts.length>1)poly.tgt.push({t:'poly',pts:expand(poly.pts,poly.closed),closed:poly.closed,col:poly.col,layer:poly.layer,lt:poly.lt||'BYLAYER'});poly=null;break;
-   case'TEXT':case'ATTRIB':{const s=dec(G(o,1,''));if(s.trim())tgt.push({t:'text',p:p(10,20),h:N(o,40,2.5)||2.5,s,rot:N(o,50),col,layer});break}
+   case'TEXT':case'ATTRIB':{const s=dec(G(o,1,''));if(!s.trim())break;const h=N(o,40,2.5)||2.5,ha=N(o,72),va=N(o,o.t==='ATTRIB'?74:73),al=(ha||va)&&has(o,11)&&ha!==3&&ha!==5;
+    const H=ha===4?1:ha===1||ha===2?ha:0,y0=!al?0:ha===4||va===2?-h/2:va===3?-h:va===1?.3*h:0;tgt.push(...mkTxt(al?p(11,21):p(10,20),h,N(o,50),[s],al?H:0,y0,col,layer));break}
    case'ATTDEF':break;
-   case'MTEXT':{const s=clean(dec(o.g.filter(x=>x[0]===3).map(x=>x[1]).join('')+G(o,1,'')));if(s.trim()){const h=N(o,40,2.5)||2.5,q=p(10,20);tgt.push({t:'text',p:{x:q.x,y:q.y-h},h,s,rot:N(o,50),col,layer})}break}
+   case'MTEXT':{const s=clean(dec(o.g.filter(x=>x[0]===3).map(x=>x[1]).join('')+G(o,1,'')));if(!s.trim())break;const h=N(o,40,2.5)||2.5,ap=N(o,71,1)||1,
+    rot=has(o,11)?deg(Math.atan2(N(o,21),N(o,11))):deg(N(o,50)),lines=wrapW(s.replace(/\s+$/,''),h,N(o,41)),n=lines.length,ls=1.6*h,r=Math.floor((ap-1)/3),c=(ap-1)%3,
+    y0=r===0?-h:r===1?((n-1)*ls-h)/2:(n-1)*ls;tgt.push(...mkTxt(p(10,20),h,rot,lines,c,y0,col,layer));break}
    case'DIMENSION':{const ty=N(o,70)&7;let t=G(o,1,'');t=t==='<>'?'':clean(dec(t));let d=null;
     if(ty===0||ty===1)d={k:ty?'ali':'lin',p1:p(13,23),p2:p(14,24),pos:p(10,20),rot:N(o,50)};
     else if(ty===2)d={k:'ang',a1:p(13,23),b1:p(14,24),a2:p(15,25),b2:p(10,20),q:p(16,26)};
