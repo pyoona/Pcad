@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DraftLine CAD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a desktop drafting workstation — dense, calm, dark
+   IDEA: the classic CAD window: quick-access bar, menus, tool palette, model space, layer and property palettes
+   PICTURE: the dark model space with grid, red/green axes, UCS icon, compass and floating command line
+   COLOUR and TYPE: slate #212830 canvas, #2a313b palettes, cool grey text, one blue #4a9bff accent; Plex Sans Thai, Plex Mono for coordinates
+   LAYOUT: rows of bars on top, palettes left and right, status bar at the bottom; side palettes fold away below 1000px */
+:root{color-scheme:dark;--bg:#1b2027;--pan:#262d36;--pan2:#2e3640;--line:#3a434f;--ink:#d3d9e0;--mut:#8c96a3;--acc:#4a9bff;--hov:#36404c;--cv:#212830}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 "IBM Plex Sans Thai",system-ui,sans-serif;overflow:hidden;
+display:grid;grid-template-rows:34px 26px 28px minmax(0,1fr) 30px;height:100dvh}
+button,select,input{font:inherit;color:inherit}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.qat{display:flex;align-items:center;gap:1px;padding:0 6px;background:var(--pan);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.qb{width:32px;height:30px;flex:none;display:grid;place-items:center;border:0;background:none;border-radius:4px;cursor:pointer;color:var(--ink)}
+.qb:hover{background:var(--hov)}.qb.on{background:var(--acc);color:#fff}
+.qs{width:1px;height:18px;background:var(--line);margin:0 6px;flex:none}
+.brand{margin-left:auto;padding-left:14px;color:var(--mut);white-space:nowrap;font-weight:600}
+.mbar{display:flex;align-items:stretch;background:var(--pan);border-bottom:1px solid var(--line);padding:0 4px;position:relative;z-index:20}
+.mi{border:0;background:none;padding:0 9px;cursor:pointer;border-radius:3px;white-space:nowrap}
+.mi:hover,.mi.open{background:var(--hov)}
+.menu,.ctx{position:fixed;min-width:220px;background:#2b323c;border:1px solid var(--line);border-radius:6px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:50;display:none}
+.menu.on,.ctx.on{display:block}
+.menu button,.ctx button{display:flex;width:100%;gap:14px;justify-content:space-between;border:0;background:none;padding:6px 10px;border-radius:4px;cursor:pointer;text-align:left;white-space:nowrap}
+.menu button:hover,.ctx button:hover{background:var(--acc);color:#fff}
+.menu button span,.ctx button span{color:var(--mut)}.menu button:hover span,.ctx button:hover span{color:#dfe9ff}
+.menu hr,.ctx hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+.tabs{display:flex;align-items:stretch;background:var(--bg);border-bottom:1px solid var(--line);padding-left:6px;gap:2px}
+.tab{display:flex;align-items:center;gap:10px;padding:0 10px;background:var(--pan2);border-radius:5px 5px 0 0;margin-top:3px;white-space:nowrap}
+.tab.plus{background:none;border:0;cursor:pointer;color:var(--mut)}
+.main{display:grid;grid-template-columns:230px minmax(0,1fr) 270px;min-height:0}
+.side{background:var(--pan);overflow-y:auto;min-height:0;scrollbar-width:thin}
+.side.l{border-right:1px solid var(--line)}.side.r{border-left:1px solid var(--line);display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:var(--pan2);border-bottom:1px solid var(--line);font-weight:600}
+.sec>summary{list-style:none;display:flex;align-items:center;gap:6px;padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--line);color:var(--ink)}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary::before{content:"›";display:inline-block;transition:transform .15s;color:var(--mut)}
+.sec[open]>summary::before{transform:rotate(90deg)}
+.tg2{display:flex;flex-wrap:wrap;gap:2px;padding:8px 8px 10px;border-bottom:1px solid var(--line)}
+.tl{width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:5px;background:none;cursor:pointer;color:var(--acc)}
+.tl svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tl.s{width:32px;height:32px}.tl.s svg{width:19px;height:19px}
+.tl:hover{background:var(--hov)}.tl.on{background:var(--acc);color:#fff}
+.qb:focus-visible,.tl:focus-visible,.mi:focus-visible,.sb:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.wrap{position:relative;min-height:0;background:var(--cv)}
+#cv{position:absolute;inset:0;width:100%;height:100%;cursor:none;touch-action:none;display:block}
+.vl{position:absolute;left:10px;top:6px;color:var(--mut);font-size:12px;pointer-events:none}
+.cmp{position:absolute;right:22px;top:14px;width:118px;height:118px}
+.cmp .ring{position:absolute;inset:14px;border:9px solid #59636f;border-radius:50%}
+.cmp b{position:absolute;font-weight:600;font-size:12px;color:#e9edf1;transform:translate(-50%,-50%)}
+.cmp .top{position:absolute;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%);background:#8d96a1;border:1px solid #b9c0c8;color:#eef2f6;font-size:11px;cursor:pointer;border-radius:2px}
+.cmp .top:hover{background:var(--acc)}
+.cmp .home{position:absolute;left:0;top:2px;width:26px;height:26px;border:0;background:none;color:#cfd6dd;cursor:pointer;display:grid;place-items:center;border-radius:4px}
+.cmp .home:hover{background:var(--hov)}
+.wcs{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);font-size:10px;background:#3b4450;border-radius:9px;padding:1px 9px;color:#cfd6dd}
+.cl{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(620px,calc(100% - 24px))}
+#log{max-height:64px;overflow:hidden;padding:0 10px 4px;font:12px/1.45 "IBM Plex Mono",monospace;color:#b9c2cc;text-shadow:0 1px 2px #000;pointer-events:none}
+.cl.big #log{max-height:42vh;overflow-y:auto;background:rgba(33,40,48,.94);border:1px solid var(--line);border-radius:6px 6px 0 0;padding:6px 10px;pointer-events:auto;white-space:pre-wrap}
+#log .me{color:#fff}
+.cbar{display:flex;align-items:center;background:#2b323c;border:1px solid #4a5462;border-radius:4px;height:34px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.cbar .pr{padding:0 6px 0 10px;color:var(--mut);font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+#prompt{color:#9cc8ff;white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis;font-family:"IBM Plex Mono",monospace;font-size:12px}
+#cmd{flex:1;height:100%;border:0;background:none;padding:0 8px;font:16px "IBM Plex Mono",monospace;outline:none}
+#cmd::placeholder{color:#7d8794;font-size:13px}
+.cbar .x{width:30px;height:100%;border:0;background:none;cursor:pointer;color:var(--mut)}
+.drop{position:absolute;inset:12px;border:2px dashed var(--acc);border-radius:10px;display:none;place-items:center;background:rgba(74,155,255,.08);font-weight:600;pointer-events:none;font-size:16px}
+.drop.on{display:grid}
+.lay{flex:none}
+.lrow{display:grid;grid-template-columns:24px 24px 26px minmax(0,1fr) 54px 26px;align-items:center;gap:2px;padding:2px 8px;cursor:pointer}
+.lrow:hover{background:var(--hov)}.lrow.cur{background:#2f4a6d}
+.lrow button{border:0;background:none;cursor:pointer;width:24px;height:24px;display:grid;place-items:center;border-radius:3px;color:var(--mut)}
+.lrow button:hover{background:#45505e}
+.lrow .on{color:#ffd54a}.lrow .lk{color:#f0b13c}
+.sw{width:14px;height:14px;border:1px solid #6b7480;border-radius:2px;display:inline-block}
+.lrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}
+.lbar{display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.lbar button{height:28px;padding:0 9px;border:1px solid var(--line);background:var(--pan2);border-radius:4px;cursor:pointer}
+.lbar button:hover{background:var(--hov)}
+#llist{max-height:210px;overflow-y:auto;padding:4px 0;border-bottom:1px solid var(--line)}
+.props{flex:1;overflow-y:auto}
+.psel{padding:6px 10px;color:var(--mut);border-bottom:1px solid var(--line)}
+.pg{padding:4px 0}
+.pg h4{margin:6px 10px 2px;font-size:12px;color:var(--mut);font-weight:600}
+.pr2{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:8px;padding:2px 10px}
+.pr2 label{color:var(--mut);text-align:right;font-size:12px}
+.pr2 input,.pr2 select{height:26px;width:100%;background:#20262e;border:1px solid var(--line);border-radius:3px;padding:0 6px;font-size:13px}
+.pr2 input[readonly]{background:none;border-color:transparent;color:var(--mut)}
+.stat{display:flex;align-items:center;gap:2px;padding:0 6px;background:var(--pan);border-top:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.mt{flex:none;padding:0 12px;height:24px;display:grid;place-items:center;background:var(--pan2);border-radius:3px;font-weight:600}
+#xy{flex:none;font-family:"IBM Plex Mono",monospace;white-space:nowrap;margin-left:auto;padding-right:10px;color:var(--mut)}
+.sb{height:24px;min-width:28px;padding:0 6px;display:grid;place-items:center;border:0;background:none;border-radius:3px;cursor:pointer;color:var(--mut);flex:none}
+.sb:hover{background:var(--hov)}.sb.on{color:#fff;background:#2f5f99}
+#zl{min-width:44px;text-align:center;color:var(--mut)}
+dialog{border:1px solid var(--line);border-radius:8px;background:var(--pan);color:var(--ink);width:min(640px,94vw);padding:16px}
+dialog h2{margin:0 0 8px;font-size:16px}
+dialog textarea{width:100%;height:240px;font:12px/1.4 "IBM Plex Mono",monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+dialog label.f{display:flex;gap:8px;align-items:center;margin:8px 0 0;color:var(--mut)}dialog label.f input{width:90px;height:30px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 6px;color:var(--ink)}
+.pr2 textarea{width:100%;min-height:52px;background:#20262e;border:1px solid var(--line);border-radius:3px;padding:4px 6px;font:13px/1.4 inherit;color:var(--ink);resize:vertical}
+.lrow .ltb{width:54px;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden}
+dialog.pld{width:min(900px,96vw)}.plg{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px}.plf label{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:8px;margin:5px 0;color:var(--mut)}.plf label.ck{display:flex;gap:8px}
+.plf select,.plf input:not([type=checkbox]){height:30px;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 6px;color:var(--ink)}#plW{width:100%;height:30px;margin:4px 0 6px;border:1px solid var(--line);background:var(--pan2);border-radius:4px;cursor:pointer}
+#plV{width:100%;height:340px;background:#3a424d;border-radius:6px;display:block}#plI{color:var(--mut);margin:8px 0 0;min-height:1.4em}#plI.warn{color:#ffb020}dialog .r>.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+@media(max-width:720px){.plg{grid-template-columns:1fr}#plV{height:220px}}
+dialog .r{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+dialog .r>*{height:32px;padding:0 14px;border:1px solid var(--line);background:var(--pan2);border-radius:4px;cursor:pointer;display:grid;place-items:center;text-decoration:none;color:var(--ink)}
+@media(max-width:1000px){
+ .main{grid-template-columns:minmax(0,1fr)}
+ .side{position:absolute;top:88px;bottom:30px;z-index:15;width:min(280px,86vw);display:none;box-shadow:0 0 30px rgba(0,0,0,.5)}
+ .side.l{left:0}.side.r{right:0}.side:not(.show){display:none}.side.show{display:flex;flex-direction:column}.side.l.show{display:block}
+ .cmp{transform:scale(.75);transform-origin:top right;right:8px}
+}
+@media(max-width:600px){.mbar{overflow-x:auto;scrollbar-width:none}.brand{display:none}#prompt{max-width:45%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="qat" id="qat"></div>
+<nav class="mbar" id="mbar"></nav>
+<div class="tabs"><div class="tab"><span id="fname">Drawing1.dxf</span></div><button class="tab plus" id="tNew" title="ภาพวาดใหม่" aria-label="ภาพวาดใหม่">+</button></div>
+<div class="main">
+ <aside class="side l" id="sideL" aria-label="ชุดเครื่องมือ">
+  <div class="ph">ชุดเครื่องมือ · เขียนแบบ</div>
+  <div id="tools"></div>
+ </aside>
+ <div class="wrap" id="wrap">
+  <canvas id="cv" tabindex="0" aria-label="พื้นที่วาด"></canvas>
+  <div class="vl">[+] [มุมบน] [2D โครงลวด]</div>
+  <div class="cmp" aria-hidden="false"><button class="home" id="cHome" title="ซูมทั้งหมด" aria-label="ซูมทั้งหมด"><svg class="i" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 10v10h12V10"/></svg></button><div class="ring"></div>
+   <b style="left:50%;top:14px">N</b><b style="left:104px;top:50%">E</b><b style="left:50%;top:104px">S</b><b style="left:14px;top:50%">W</b>
+   <button class="top" id="cTop" title="มุมมองด้านบน — ซูมทั้งหมด">TOP</button><span class="wcs">WCS</span></div>
+  <div class="drop" id="drop">วางไฟล์ DXF ที่นี่</div>
+  <div class="cl" id="cl">
+   <div id="log" aria-live="polite"></div>
+   <div class="cbar"><span class="pr">&gt;_</span><label id="prompt" for="cmd"></label><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="พิมพ์คำสั่ง"><button class="x" id="cHist" title="ประวัติคำสั่ง" aria-label="ประวัติคำสั่ง">▴</button></div>
+  </div>
+ </div>
+ <aside class="side r" id="sideR" aria-label="เลเยอร์และคุณสมบัติ">
+  <div class="lay">
+   <div class="ph">เลเยอร์</div>
+   <div class="lbar"><button id="lAdd" title="เลเยอร์ใหม่">+ ใหม่</button><button id="lDel" title="ลบเลเยอร์ที่เลือก">ลบ</button><button id="lMv" title="ย้ายวัตถุที่เลือกไปเลเยอร์ปัจจุบัน">ย้ายวัตถุมานี่</button></div>
+   <div id="llist"></div>
+  </div>
+  <div class="ph">คุณสมบัติ</div>
+  <div class="props" id="props"></div>
+ </aside>
+</div>
+<footer class="stat">
+ <span class="mt">Model</span>
+ <span id="xy">0.0000, 0.0000, 0.0000</span>
+ <button class="sb" data-k="grid" title="กริด (F7)" aria-label="กริด"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg></button>
+ <button class="sb" data-k="snap" title="สแนปกริด (F9)" aria-label="สแนปกริด"><svg class="i" viewBox="0 0 24 24"><path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01" stroke-width="3"/><circle cx="12" cy="12" r="3"/></svg></button>
+ <button class="sb" data-k="ortho" title="ออร์โธ (F8)" aria-label="ออร์โธ"><svg class="i" viewBox="0 0 24 24"><path d="M5 4v16h15"/></svg></button>
+ <button class="sb" data-k="osnap" title="จุดสแนปวัตถุ (F3)" aria-label="จุดสแนปวัตถุ"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"/><path d="M3 21 21 3"/></svg></button>
+ <span class="qs"></span>
+ <button class="sb" id="zOut" title="ซูมออก" aria-label="ซูมออก">−</button><span id="zl">100%</span><button class="sb" id="zIn" title="ซูมเข้า" aria-label="ซูมเข้า">+</button>
+</footer>
+<dialog id="mtd"><h2 id="mtTitle">ข้อความหลายบรรทัด</h2><textarea id="mtT" style="height:150px" placeholder="พิมพ์ข้อความ กด Enter เพื่อขึ้นบรรทัดใหม่"></textarea><label class="f">ความสูงตัวอักษร <input id="mtH" inputmode="decimal"></label><div class="r"><button id="mtNo">ยกเลิก</button><button id="mtOk" style="background:var(--acc);border-color:var(--acc);color:#fff">ตกลง</button></div></dialog>
+<dialog id="pl" class="pld"><h2>พิมพ์ / ส่งออก PDF ตามสเกล</h2><div class="plg"><div class="plf">
+<label>กระดาษ<select id="plP"><option>A4</option><option>A3</option><option>A2</option><option>A1</option></select></label>
+<label>แนวกระดาษ<select id="plO"><option value="auto">อัตโนมัติ</option><option value="L">แนวนอน</option><option value="P">แนวตั้ง</option></select></label>
+<label>มาตราส่วน<select id="plS"><option value="0">พอดีกระดาษ</option><option value="1">1:1</option><option value="2">1:2</option><option value="5">1:5</option><option value="10">1:10</option><option value="20">1:20</option><option value="25">1:25</option><option value="50">1:50</option><option value="100">1:100</option><option value="200">1:200</option><option value="250">1:250</option><option value="500">1:500</option><option value="1000">1:1000</option><option value="c">กำหนดเอง…</option></select></label>
+<label id="plCL">1 :<input id="plC" inputmode="decimal" placeholder="เช่น 75"></label>
+<label>หน่วยในแบบ<select id="plU"><option value="1">มิลลิเมตร</option><option value="10">เซนติเมตร</option><option value="1000">เมตร</option><option value="25.4">นิ้ว</option></select></label>
+<label>พื้นที่พิมพ์<select id="plA"><option value="e">ทั้งแบบ</option><option value="v">เท่าที่เห็นบนจอ</option><option value="w">หน้าต่างที่เลือก</option></select></label>
+<button id="plW" type="button">เลือกพื้นที่บนแบบ…</button>
+<label class="ck"><input type="checkbox" id="plB"> พิมพ์ขาวดำ</label><label class="ck"><input type="checkbox" id="plT"> กรอบและตารางชื่อแบบ</label>
+<div id="plTB"><label>ชื่อโครงการ<input data-tb="proj"></label><label>ชื่อแบบ<input data-tb="title"></label><label>เลขที่แบบ<input data-tb="no"></label><label>ผู้เขียนแบบ<input data-tb="by"></label><label>วันที่<input data-tb="date"></label><label>หมายเหตุ<input data-tb="note"></label></div></div><canvas id="plV"></canvas></div><p id="plI"></p><div class="r"><button id="plX">ยกเลิก</button><button id="plGo" class="pri">ส่งออก PDF</button></div></dialog>
+<div class="menu" id="menu"></div>
+<div class="ctx" id="ctx"></div>
+<input type="file" id="file" accept=".dxf,.dwg" hidden>
+<dialog id="dlg"><h2 id="dT">DXF</h2><p id="dP" style="margin:0 0 8px;color:var(--mut)"></p><textarea id="dX" readonly></textarea><div class="r"><a id="dA">ดาวน์โหลด</a><button id="dC">คัดลอก</button><button id="dK">ปิด</button></div></dialog>
+<script>
+{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d'),cmdIn=$('#cmd'),logEl=$('#log'),promptEl=$('#prompt');
+const FONT='"IBM Plex Sans Thai",sans-serif',ACC='#4a9bff',SNAPC='#ffb020',KEY='draftline-v2',INK='#e8ecf0';
+let ents=[],sel=new Set(),undoS=[],redoS=[],view={x:30,y:20,s:12},dirty=false;
+let layers=[{name:'0',col:7,on:true,lock:false,lt:'CONTINUOUS'}],curLayer='0',curLt='BYLAYER';
+let st={grid:true,snap:false,ortho:false,osnap:true,step:1,th:2.5,off:1,fr:0,c1:1,c2:1,lts:1,dt:2.5,da:2.5,dp:2,hp:'ANSI31',hs:1,ha:0},curCol=256,fname='Drawing1.dxf';
+let mouse={sx:0,sy:0,in:false},cur={x:0,y:0},snapHit=null,hover=null,drag=null,panMode=false;
+let pending=null,queue=[],running=null,runTok=0,lastCmd=null,preview=null,lastPt=null,hist=[],hi=0;
+const COLS={1:['แดง','#ff3b30'],2:['เหลือง','#ffd60a'],3:['เขียว','#34c759'],4:['ฟ้า','#32d4e6'],5:['น้ำเงิน','#3f7cff'],6:['ม่วงชมพู','#ff40c8'],7:['ขาว',null],8:['เทาเข้ม','#808890'],9:['เทาอ่อน','#c0c6cc']};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const layerOf=e=>layers.find(l=>l.name===(e.layer||'0'))||layers[0];
+const aci=e=>e.col===256||e.col==null?layerOf(e).col:e.col;
+const hexOf=(c,ink)=>(COLS[c]&&COLS[c][1])||ink||INK;
+const colOf=(e,ink)=>hexOf(aci(e),ink);
+const vis=e=>layerOf(e).on, edit=e=>{const l=layerOf(e);return l.on&&!l.lock};
+
+/* ---------- geometry ---------- */
+const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI,nrm=a=>((a%360)+360)%360;
+const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2}),pA=(c,r,a)=>({x:c.x+r*Math.cos(rad(a)),y:c.y+r*Math.sin(rad(a))});
+const sweep=e=>{const s=(nrm(e.e)-nrm(e.s)+360)%360;return s||360};
+const inArc=(e,a)=>{const d=(nrm(a)-nrm(e.s)+360)%360;return d<=sweep(e)};
+const isNum=s=>/^-?(\d+\.?\d*|\.\d+)$/.test(s);
+const f6=v=>String(+(+v).toFixed(6)),f4=v=>(+v).toFixed(4);
+function segD(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;let t=l?((p.x-a.x)*dx+(p.y-a.y)*dy)/l:0;t=Math.max(0,Math.min(1,t));return D(p,{x:a.x+t*dx,y:a.y+t*dy})}
+function lineInt(a,b,c,d,seg){const den=(b.x-a.x)*(d.y-c.y)-(b.y-a.y)*(d.x-c.x);if(Math.abs(den)<1e-12)return null;
+ const t=((c.x-a.x)*(d.y-c.y)-(c.y-a.y)*(d.x-c.x))/den,u=((c.x-a.x)*(b.y-a.y)-(c.y-a.y)*(b.x-a.x))/den;
+ if(seg&&(t<0||t>1||u<0||u>1))return null;return{x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)}}
+function segs(e){if(e.t==='line')return[[e.a,e.b]];if(e.t!=='poly')return[];const r=[],p=e.pts;for(let i=0;i<p.length-1;i++)r.push([p[i],p[i+1]]);if(e.closed&&p.length>2)r.push([p[p.length-1],p[0]]);return r}
+function samples(e){if(e.t==='insert')return kids(e).flatMap(samples);if(e.t==='hatch')return e.loops.flat();if(e.t==='circle'||e.t==='arc'){const s=e.t==='circle'?0:e.s,w=e.t==='circle'?360:sweep(e),r=[];for(let i=0;i<=48;i++)r.push(pA(e.c,e.r,s+w*i/48));return r}
+ if(isAnno(e))return gSamples(e);
+ const r=[];for(const[a,b]of segs(e))for(let i=0;i<=16;i++)r.push({x:a.x+(b.x-a.x)*i/16,y:a.y+(b.y-a.y)*i/16});return r}
+function bbox(e){if(e._b)return e._b;let b;
+ if(e.t==='circle')b=[e.c.x-e.r,e.c.y-e.r,e.c.x+e.r,e.c.y+e.r];
+ else{b=[Infinity,Infinity,-Infinity,-Infinity];for(const p of(e.t==='poly'?e.pts:e.t==='line'?[e.a,e.b]:isAnno(e)?gSamples(e):samples(e))){b[0]=Math.min(b[0],p.x);b[1]=Math.min(b[1],p.y);b[2]=Math.max(b[2],p.x);b[3]=Math.max(b[3],p.y)}}
+ Object.defineProperty(e,'_b',{value:b,enumerable:false,writable:true});return b}
+function hitD(e,p){if(e.t==='insert'){let m=Infinity;for(const c of kids(e))m=Math.min(m,hitD(c,p));return m}
+ if(e.t==='hatch'){let m=Infinity;for(const r of e.loops)for(let i=0;i<r.length;i++)m=Math.min(m,segD(p,r[i],r[(i+1)%r.length]));return inLoops(p,e.loops)?Math.min(m,6.5/view.s):m}
+ if(e.t==='circle')return Math.abs(D(p,e.c)-e.r);
+ if(e.t==='arc'){const a=deg(Math.atan2(p.y-e.c.y,p.x-e.c.x));return inArc(e,a)?Math.abs(D(p,e.c)-e.r):Math.min(D(p,pA(e.c,e.r,e.s)),D(p,pA(e.c,e.r,e.e)))}
+ if(isAnno(e))return gHit(e,p);
+ let m=Infinity;for(const[a,b]of segs(e))m=Math.min(m,segD(p,a,b));return m}
+function snapPts(e){const r=[];if(e.t==='insert'){for(const c of kids(e))r.push(...snapPts(c));r.push([e.p,'end']);return r}if(e.t==='hatch')return r;
+ if(e.t==='line')r.push([e.a,'end'],[e.b,'end'],[mid(e.a,e.b),'mid']);
+ else if(e.t==='poly'){e.pts.forEach(p=>r.push([p,'end']));segs(e).forEach(([a,b])=>r.push([mid(a,b),'mid']))}
+ else if(e.t==='circle'){r.push([e.c,'cen']);for(const a of[0,90,180,270])r.push([pA(e.c,e.r,a),'quad'])}
+ else if(e.t==='arc')r.push([e.c,'cen'],[pA(e.c,e.r,e.s),'end'],[pA(e.c,e.r,e.e),'end'],[pA(e.c,e.r,e.s+sweep(e)/2),'mid']);
+ else if(e.t==='text')r.push([e.p,'end']);
+ else if(e.t==='dim'&&(e.k==='lin'||e.k==='ali'))r.push([e.p1,'end'],[e.p2,'end']);else if(e.t==='leader')r.push([e.pts[0],'end']);return r}
+function arc3(a,b,c){const d=2*(a.x*(b.y-c.y)+b.x*(c.y-a.y)+c.x*(a.y-b.y));if(Math.abs(d)<1e-12)return null;
+ const A=a.x*a.x+a.y*a.y,B=b.x*b.x+b.y*b.y,C=c.x*c.x+c.y*c.y;
+ const o={x:(A*(b.y-c.y)+B*(c.y-a.y)+C*(a.y-b.y))/d,y:(A*(c.x-b.x)+B*(a.x-c.x)+C*(b.x-a.x))/d};
+ const an=p=>deg(Math.atan2(p.y-o.y,p.x-o.x)),a1=an(a),a2=an(b),a3=an(c),e={t:'arc',c:o,r:D(o,a),s:a1,e:a3};
+ if(!inArc(e,a2)){e.s=a3;e.e=a1}return e}
+const clone=(e,patch)=>({...e,...patch});
+function xf(e,T){const n=clone(e);
+ if(e.t==='line'){n.a=T.p(e.a);n.b=T.p(e.b)}else if(e.t==='poly')n.pts=e.pts.map(T.p);
+ else if(e.t==='circle'){n.c=T.p(e.c);n.r=e.r*T.k}
+ else if(e.t==='arc'){n.c=T.p(e.c);n.r=e.r*T.k;if(T.m){n.s=T.a(e.e);n.e=T.a(e.s)}else{n.s=T.a(e.s);n.e=T.a(e.e)}}
+ else if(e.t==='text'){n.p=T.p(e.p);n.h=e.h*T.k;n.rot=T.m?(e.rot||0):T.a(e.rot||0)}
+ else if(e.t==='dim'){for(const k of PK[e.k])n[k]=T.p(e[k]);if(e.r)n.r=e.r*T.k;if(e.k==='lin')n.rot=T.a(e.rot||0)}
+ else if(e.t==='leader')n.pts=e.pts.map(T.p);
+ else if(e.t==='hatch'){n.loops=e.loops.map(r=>r.map(T.p));n.sc=(e.sc||1)*T.k;n.ang=T.m?(e.ang||0):T.a(e.ang||0)}
+ else if(e.t==='insert'){n.p=T.p(e.p);n.rot=T.a(e.rot||0);n.sx=(e.sx==null?1:e.sx)*T.k;n.sy=(e.sy==null?1:e.sy)*T.k*(T.m?-1:1)}return n}
+const Tmv=(dx,dy)=>({p:q=>({x:q.x+dx,y:q.y+dy}),a:x=>x,k:1});
+const Trot=(b,g)=>{const c=Math.cos(rad(g)),s=Math.sin(rad(g));return{p:q=>({x:b.x+(q.x-b.x)*c-(q.y-b.y)*s,y:b.y+(q.x-b.x)*s+(q.y-b.y)*c}),a:x=>x+g,k:1}};
+const Tsc=(b,k)=>({p:q=>({x:b.x+(q.x-b.x)*k,y:b.y+(q.y-b.y)*k}),a:x=>x,k});
+const Tmir=(p,q)=>{const th=Math.atan2(q.y-p.y,q.x-p.x),c=Math.cos(2*th),s=Math.sin(2*th);return{p:v=>{const x=v.x-p.x,y=v.y-p.y;return{x:p.x+x*c+y*s,y:p.y+x*s-y*c}},a:x=>2*deg(th)-x,k:1,m:true}};
+function offsetEnt(e,d,side){
+ if(e.t==='line'){const L=D(e.a,e.b)||1,sg=Math.sign((e.b.x-e.a.x)*(side.y-e.a.y)-(e.b.y-e.a.y)*(side.x-e.a.x))||1,nx=-(e.b.y-e.a.y)/L*d*sg,ny=(e.b.x-e.a.x)/L*d*sg;
+  return clone(e,{a:{x:e.a.x+nx,y:e.a.y+ny},b:{x:e.b.x+nx,y:e.b.y+ny}})}
+ if(e.t==='circle'||e.t==='arc'){const r=e.r+(D(side,e.c)>e.r?d:-d);return r>1e-9?clone(e,{r}):null}
+ if(e.t!=='poly'||e.pts.length<2)return null;
+ const S=segs(e);let bi=0,bd=Infinity;S.forEach(([a,b],i)=>{const q=segD(side,a,b);if(q<bd){bd=q;bi=i}});
+ const[a,b]=S[bi],sg=Math.sign((b.x-a.x)*(side.y-a.y)-(b.y-a.y)*(side.x-a.x))||1;
+ const O=S.map(([a,b])=>{const L=D(a,b)||1,nx=-(b.y-a.y)/L*d*sg,ny=(b.x-a.x)/L*d*sg;return[{x:a.x+nx,y:a.y+ny},{x:b.x+nx,y:b.y+ny}]});
+ const pts=[];
+ if(e.closed&&O.length>2)for(let i=0;i<O.length;i++){const p=O[(i-1+O.length)%O.length],c=O[i];pts.push(lineInt(p[0],p[1],c[0],c[1])||c[0])}
+ else{pts.push(O[0][0]);for(let i=1;i<O.length;i++)pts.push(lineInt(O[i-1][0],O[i-1][1],O[i][0],O[i][1])||O[i][0]);pts.push(O[O.length-1][1])}
+ return clone(e,{pts})}
+function extents(list=ents.filter(vis)){if(!list.length)return null;const b=[Infinity,Infinity,-Infinity,-Infinity];
+ for(const e of list){const q=bbox(e);b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[2]);b[3]=Math.max(b[3],q[3])}return b}
+const plen=e=>segs(e).reduce((s,[a,b])=>s+D(a,b),0);
+const parea=e=>{let s=0;const p=e.pts;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];s+=a.x*b.y-b.x*a.y}return Math.abs(s)/2};
+
+
+/* ---------- intersections & curve parameters ---------- */
+const EP=1e-9;
+function prims(e){if(e.t==='insert')return kids(e).flatMap(prims);if(e.t==='line')return[{k:'s',a:e.a,b:e.b}];if(e.t==='poly')return segs(e).map(([a,b])=>({k:'s',a,b}));
+ if(e.t==='circle')return[{k:'c',c:e.c,r:e.r}];if(e.t==='arc')return[{k:'c',c:e.c,r:e.r,arc:e}];return[]}
+const onC=(P,p)=>!P.arc||inArc(P.arc,deg(Math.atan2(p.y-P.c.y,p.x-P.c.x)));
+function lc(a,b,c,r){const dx=b.x-a.x,dy=b.y-a.y,fx=a.x-c.x,fy=a.y-c.y,A=dx*dx+dy*dy,B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-r*r,d=B*B-4*A*C;
+ if(A<1e-18||d<-1e-12)return[];const s=Math.sqrt(Math.max(0,d)),ts=s<1e-12?[-B/(2*A)]:[(-B-s)/(2*A),(-B+s)/(2*A)];return ts.map(t=>({t,p:{x:a.x+t*dx,y:a.y+t*dy}}))}
+function cc(c1,r1,c2,r2){const d=D(c1,c2);if(d<1e-12||d>r1+r2+1e-9||d<Math.abs(r1-r2)-1e-9)return[];const a=(r1*r1-r2*r2+d*d)/(2*d),h=Math.sqrt(Math.max(0,r1*r1-a*a)),mx=c1.x+a*(c2.x-c1.x)/d,my=c1.y+a*(c2.y-c1.y)/d;
+ const ox=-(c2.y-c1.y)/d*h,oy=(c2.x-c1.x)/d*h;return h<1e-12?[{x:mx,y:my}]:[{x:mx+ox,y:my+oy},{x:mx-ox,y:my-oy}]}
+function ix(P,Q,ext){const inS=t=>t>=-EP&&t<=1+EP;
+ if(P.k==='s'&&Q.k==='s'){const den=(P.b.x-P.a.x)*(Q.b.y-Q.a.y)-(P.b.y-P.a.y)*(Q.b.x-Q.a.x);if(Math.abs(den)<1e-14)return[];
+  const t=((Q.a.x-P.a.x)*(Q.b.y-Q.a.y)-(Q.a.y-P.a.y)*(Q.b.x-Q.a.x))/den,u=((Q.a.x-P.a.x)*(P.b.y-P.a.y)-(Q.a.y-P.a.y)*(P.b.x-P.a.x))/den;
+  return inS(u)&&(ext||inS(t))?[{x:P.a.x+t*(P.b.x-P.a.x),y:P.a.y+t*(P.b.y-P.a.y)}]:[]}
+ if(P.k==='s')return lc(P.a,P.b,Q.c,Q.r).filter(o=>(ext||inS(o.t))&&onC(Q,o.p)).map(o=>o.p);
+ if(Q.k==='s')return lc(Q.a,Q.b,P.c,P.r).filter(o=>inS(o.t)&&(ext||onC(P,o.p))).map(o=>o.p);
+ return cc(P.c,P.r,Q.c,Q.r).filter(p=>onC(Q,p)&&(ext||onC(P,p)))}
+function cutPts(e){const out=[],T=prims(e),q=bbox(e);
+ for(const o of ents){if(o===e||!vis(o))continue;const b=bbox(o);if(b[2]<q[0]-1e-6||b[0]>q[2]+1e-6||b[3]<q[1]-1e-6||b[1]>q[3]+1e-6)continue;
+  for(const Q of prims(o))for(const P of T)out.push(...ix(P,Q,false))}
+ if(e.t==='poly'){const n=T.length;for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){if(e.closed&&i===0&&j===n-1)continue;out.push(...ix(T[i],T[j],false))}}
+ return out}
+function rng(e){if(e.t==='line')return{lo:0,hi:1};if(e.t==='arc')return{lo:0,hi:sweep(e)};if(e.t==='circle')return{lo:0,hi:360,per:true};return{lo:0,hi:plen(e),per:!!e.closed}}
+function par(e,p){if(e.t==='line'){const dx=e.b.x-e.a.x,dy=e.b.y-e.a.y,l=dx*dx+dy*dy;return l?((p.x-e.a.x)*dx+(p.y-e.a.y)*dy)/l:0}
+ if(e.t==='circle'||e.t==='arc'){const a=nrm(deg(Math.atan2(p.y-e.c.y,p.x-e.c.x)));return e.t==='circle'?a:(a-nrm(e.s)+360)%360}
+ let acc=0,best=0,bd=Infinity;for(const[a,b]of segs(e)){const L=D(a,b),dx=b.x-a.x,dy=b.y-a.y;let t=L?((p.x-a.x)*dx+(p.y-a.y)*dy)/(L*L):0;t=Math.max(0,Math.min(1,t));const d=D(p,{x:a.x+t*dx,y:a.y+t*dy});if(d<bd){bd=d;best=acc+t*L}acc+=L}return best}
+function atD(e,d){let acc=0;const S=segs(e);for(const[a,b]of S){const L=D(a,b);if(d<=acc+L+EP){const t=L?Math.max(0,Math.min(1,(d-acc)/L)):0;return{x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)}}acc+=L}const l=S[S.length-1];return l?l[1]:e.pts[0]}
+function piece(e,t0,t1){
+ if(e.t==='line'){const P=t=>({x:e.a.x+t*(e.b.x-e.a.x),y:e.a.y+t*(e.b.y-e.a.y)});return clone(e,{a:P(t0),b:P(t1)})}
+ if(e.t==='arc')return clone(e,{s:e.s+t0,e:e.s+t1});
+ if(e.t==='circle')return clone(e,{t:'arc',s:t0,e:t1});
+ const S=segs(e),L=plen(e);const walk=(d0,d1)=>{const r=[atD(e,d0)];let acc=0;for(const[a,b]of S){acc+=D(a,b);if(acc>d0+1e-7&&acc<d1-1e-7)r.push(b)}r.push(atD(e,d1));return r};
+ const pts=t1>=t0?walk(t0,t1):walk(t0,L).concat(walk(0,t1).slice(1));return clone(e,{pts,closed:false})}
+function cutOut(e,ta,tb){const R=rng(e);if(R.per)return Math.abs(ta-tb)<1e-9?null:[piece(e,tb,ta)];
+ const r=[];if(ta>R.lo+1e-9)r.push(piece(e,R.lo,ta));if(tb<R.hi-1e-9)r.push(piece(e,tb,R.hi));return r}
+function uniq(a){a.sort((x,y)=>x-y);return a.filter((v,i)=>!i||v-a[i-1]>1e-7)}
+function trimAt(e,p){const R=rng(e),tc=par(e,p);let cs=uniq(cutPts(e).map(q=>par(e,q)));
+ if(!R.per)cs=cs.filter(t=>t>R.lo+1e-7&&t<R.hi-1e-7);else cs=cs.map(t=>R.hi?((t%R.hi)+R.hi)%R.hi:t);cs=uniq(cs);
+ if(!cs.length)return[];
+ if(R.per){if(cs.length<2)return null;const lo=cs.filter(t=>t<tc),hi=cs.filter(t=>t>tc);const ta=lo.length?lo[lo.length-1]:cs[cs.length-1],tb=hi.length?hi[0]:cs[0];return cutOut(e,ta,tb)}
+ const lo=cs.filter(t=>t<tc),hi=cs.filter(t=>t>tc);return cutOut(e,lo.length?lo[lo.length-1]:R.lo,hi.length?hi[0]:R.hi)}
+function extendAt(e,p){
+ if(e.t==='line'||(e.t==='poly'&&!e.closed&&e.pts.length>1)){let a,b,end;
+  if(e.t==='line'){end=par(e,p)>.5;[a,b]=end?[e.a,e.b]:[e.b,e.a]}else{const P=e.pts;end=par(e,p)>plen(e)/2;[a,b]=end?[P[P.length-2],P[P.length-1]]:[P[1],P[0]]}
+  const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;if(l<1e-18)return null;let best=null,bt=Infinity;
+  for(const o of ents){if(o===e||!vis(o))continue;for(const Q of prims(o))for(const q of ix({k:'s',a,b},Q,true)){const t=((q.x-a.x)*dx+(q.y-a.y)*dy)/l;if(t>1+1e-9&&t<bt){bt=t;best=q}}}
+  if(!best)return null;if(e.t==='line')return clone(e,end?{b:best}:{a:best});const P=e.pts.slice();if(end)P[P.length-1]=best;else P[0]=best;return clone(e,{pts:P})}
+ if(e.t==='arc'){const w=sweep(e),u=par(e,p),end=Math.abs(u-w)<Math.min(u,360-u);let bv=Infinity;
+  for(const o of ents){if(o===e||!vis(o))continue;for(const Q of prims(o))for(const q of ix({k:'c',c:e.c,r:e.r},Q,true)){const a=nrm(deg(Math.atan2(q.y-e.c.y,q.x-e.c.x)));
+   const v=end?(a-nrm(e.e)+360)%360:(nrm(e.s)-a+360)%360;if(v>1e-7&&v<360-w-1e-7&&v<bv)bv=v}}
+  if(bv===Infinity)return null;return clone(e,end?{e:e.e+bv}:{s:e.s-bv})}
+ return null}
+function corner(A,B,mode){const e1=A.ent,e2=B.ent;
+ if(e1===e2||e1.t!=='line'||e2.t!=='line'){log('ใช้ได้กับเส้นตรง 2 เส้น (เส้นต่อเนื่องให้ใช้ EXPLODE ก่อน)');return false}
+ const X=lineInt(e1.a,e1.b,e2.a,e2.b);if(!X){log('เส้นทั้งสองขนานกัน');return false}
+ const keep=(e,p)=>{const lx=e.b.x-e.a.x,ly=e.b.y-e.a.y,L=Math.hypot(lx,ly),sg=((p.x-X.x)*lx+(p.y-X.y)*ly)>=0?1:-1,u={x:lx/L*sg,y:ly/L*sg},pa=(e.a.x-X.x)*u.x+(e.a.y-X.y)*u.y,pb=(e.b.x-X.x)*u.x+(e.b.y-X.y)*u.y;return{u,E:pa>=pb?e.a:e.b,len:Math.max(pa,pb)}};
+ const k1=keep(e1,A.pt),k2=keep(e2,B.pt);if(k1.len<=1e-9||k2.len<=1e-9){log('เลือกเส้นผิดด้าน');return false}
+ const th=Math.acos(Math.max(-1,Math.min(1,k1.u.x*k2.u.x+k1.u.y*k2.u.y)));if(th<1e-6||Math.PI-th<1e-6){log('เส้นทั้งสองอยู่แนวเดียวกัน');return false}
+ const at=(k,t)=>({x:X.x+k.u.x*t,y:X.y+k.u.y*t});let t1,t2,add=null;
+ if(mode==='f'){const r=st.fr;t1=t2=r>0?r/Math.tan(th/2):0;
+  if(r>0){if(t1>k1.len+1e-9||t2>k2.len+1e-9){log('รัศมีใหญ่เกินไปสำหรับเส้นสองเส้นนี้');return false}
+   const bx=k1.u.x+k2.u.x,by=k1.u.y+k2.u.y,bl=Math.hypot(bx,by),c={x:X.x+bx/bl*r/Math.sin(th/2),y:X.y+by/bl*r/Math.sin(th/2)};
+   const T1=at(k1,t1),T2=at(k2,t2),a1=deg(Math.atan2(T1.y-c.y,T1.x-c.x)),a2=deg(Math.atan2(T2.y-c.y,T2.x-c.x));
+   add=(nrm(a2-a1)<180)?{t:'arc',c,r,s:a1,e:a2}:{t:'arc',c,r,s:a2,e:a1}}}
+ else{t1=st.c1;t2=st.c2;if(t1>k1.len+1e-9||t2>k2.len+1e-9){log('ระยะลบมุมยาวเกินเส้น');return false}if(t1>0||t2>0)add={t:'line',a:at(k1,t1),b:at(k2,t2)}}
+ pushU();const n1=clone(e1,{a:at(k1,t1),b:k1.E}),n2=clone(e2,{a:at(k2,t2),b:k2.E});replace([e1,e2],[n1,n2]);
+ if(add)ents.push({...add,col:e1.col,layer:e1.layer});sel.clear();return true}
+function stretchEnt(e,inn,dx,dy){const m=p=>inn(p)?{x:p.x+dx,y:p.y+dy}:p;
+ if(e.t==='line')return clone(e,{a:m(e.a),b:m(e.b)});if(e.t==='poly')return clone(e,{pts:e.pts.map(m)});
+ if(e.t==='arc'){const s=pA(e.c,e.r,e.s),en=pA(e.c,e.r,e.e),md=pA(e.c,e.r,e.s+sweep(e)/2);if(inn(s)&&inn(en))return xf(e,Tmv(dx,dy));
+  if(inn(s)||inn(en)){const n=arc3(m(s),md,m(en));return n?clone(e,{c:n.c,r:n.r,s:n.s,e:n.e}):e}return e}
+ if(e.t==='hatch')return clone(e,{loops:e.loops.map(r=>r.map(m))});if(e.t==='dim'){const n=clone(e);for(const k of PK[e.k])n[k]=m(e[k]);return n}if(e.t==='leader')return clone(e,{pts:e.pts.map(m)});
+ return inn(e.t==='circle'?e.c:e.p)?xf(e,Tmv(dx,dy)):e}
+function grips(e){if(e.t==='insert')return[[e.p,'p']];if(e.t==='hatch'){const b=bbox(e);return[[{x:(b[0]+b[2])/2,y:(b[1]+b[3])/2},'c']]}if(e.t==='dim')return(e.k==='lin'||e.k==='ali'?['p1','p2','pos']:['q']).map(k=>[e[k],k]);if(e.t==='leader')return e.pts.map((p,i)=>[p,'v'+i]);if(e.t==='line')return[[e.a,'a'],[e.b,'b'],[mid(e.a,e.b),'m']];
+ if(e.t==='poly'){const r=e.pts.map((p,i)=>[p,'v'+i]);segs(e).forEach(([a,b],i)=>r.push([mid(a,b),'s'+i]));return r}
+ if(e.t==='circle')return[[e.c,'c'],...[0,90,180,270].map(a=>[pA(e.c,e.r,a),'q'])];
+ if(e.t==='arc')return[[e.c,'c'],[pA(e.c,e.r,e.s),'s'],[pA(e.c,e.r,e.e),'e'],[pA(e.c,e.r,e.s+sweep(e)/2),'m']];
+ return[[e.p,'p']]}
+function gripEdit(e,id,q,from){const dx=q.x-from.x,dy=q.y-from.y;if(e.t==='dim')return clone(e,{[id]:q});if(e.t==='leader'){const P=e.pts.slice();P[+id.slice(1)]=q;return clone(e,{pts:P})}
+ if(e.t==='line'){if(id==='a')return clone(e,{a:q});if(id==='b')return clone(e,{b:q});return xf(e,Tmv(dx,dy))}
+ if(e.t==='poly'){const P=e.pts.slice();if(id[0]==='v')P[+id.slice(1)]=q;else{const i=+id.slice(1),j=(i+1)%P.length;P[i]={x:P[i].x+dx,y:P[i].y+dy};P[j]={x:P[j].x+dx,y:P[j].y+dy}}return clone(e,{pts:P})}
+ if(e.t==='circle')return id==='c'?xf(e,Tmv(dx,dy)):clone(e,{r:D(e.c,q)||e.r});
+ if(e.t==='arc'){if(id==='c')return xf(e,Tmv(dx,dy));const s=pA(e.c,e.r,e.s),en=pA(e.c,e.r,e.e),md=pA(e.c,e.r,e.s+sweep(e)/2);
+  const n=id==='s'?arc3(q,md,en):id==='e'?arc3(s,md,q):arc3(s,q,en);return n?clone(e,{c:n.c,r:n.r,s:n.s,e:n.e}):e}
+ return xf(e,Tmv(dx,dy))}
+let gripT=null;
+function gripAt(){for(const e of sel){if(!edit(e))continue;for(const[p,id]of grips(e)){const sx=W()/2+(p.x-view.x)*view.s,sy=H()/2-(p.y-view.y)*view.s;if(Math.hypot(sx-mouse.sx,sy-mouse.sy)<8)return{e,id,p}}}return null}
+
+/* ---------- PDF & plot ---------- */
+const PAPER={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]},MM=2.83465;
+const scl=N=>N>=1?'1:'+(+N.toPrecision(4)):(+(1/N).toPrecision(4))+':1';
+function plotLayout(o){const list=ents.filter(vis),b=o.area||extents(list);if(!b)return null;let[pw,ph]=PAPER[o.paper]||PAPER.A4;const w=Math.max(b[2]-b[0],1e-6),h=Math.max(b[3]-b[1],1e-6);
+ const ori=!o.orient||o.orient==='auto'?(h>w?'P':'L'):o.orient;if(ori==='P')[pw,ph]=[ph,pw];
+ const m=o.tb?10:8,TB=o.tb?30:0,g=o.tb?3:0,rx=m+g,ry=m+TB+g,rw=pw-2*m-2*g,rh=ph-2*m-TB-2*g,uf=o.uf||1;
+ const k=o.N>0?uf/o.N:Math.min(rw/w,rh/h)*0.96,N=uf/k;return{b,pw,ph,ori,m,TB,rx,ry,rw,rh,k,N,uf,w,h,over:w*k>rw+1e-6||h*k>rh+1e-6,list,label:(o.N>0?'':'≈ ')+scl(o.N>0?o.N:N)}}
+function tbCells(L){const x1=L.pw-L.m,W2=Math.min(180,L.pw-2*L.m),x0=x1-W2,y0=L.m,yM=L.m+L.TB/2,y1=L.m+L.TB,c1=x0+W2*.55,c2=x0+W2*.75;
+ return{x0,x1,y0,yM,y1,c1,c2,cells:[['ชื่อโครงการ','proj',x0,yM,c1,y1,3.2],['ผู้เขียนแบบ','by',c1,yM,c2,y1,3],['วันที่','date',c2,yM,x1,y1,3],['ชื่อแบบ','title',x0,y0,c1,yM,4.5],['มาตราส่วน','scale',c1,y0,c2,yM,3.2],['เลขที่แบบ','no',c2,y0,x1,yM,3.5],...(x0-L.m>30?[['หมายเหตุ','note',L.m,y0,x0,y1,3]]:[])]}}
+async function toPDF(o){if(typeof o==='string')o={paper:o,orient:'auto',N:0,uf:1,tb:null};const L=plotLayout(o);if(!L)return null;
+ const{b,list}=L,PW=L.pw*MM,PH=L.ph*MM,k=L.k*MM,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,ox=(L.rx+L.rw/2)*MM,oy=(L.ry+L.rh/2)*MM;
+ const X=x=>(ox+(x-cx)*k).toFixed(3),Y=y=>(oy+(y-cy)*k).toFixed(3);
+ const rgb=e=>{if(o.bw)return'0.000 0.000 0.000';let hx=colOf(e,'#000000');const a=aci(e);if(a===2)hx='#b08d00';if(a===4)hx='#0097a7';if(a===9)hx='#8a9096';if(a===7||a===0)hx='#000000';const n=parseInt(hx.slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255].map(v=>v.toFixed(3)).join(' ')};
+ const arcP=(c,r,a0,sw)=>{const n=Math.max(1,Math.ceil(Math.abs(sw)/90)),stp=rad(sw/n);let a=rad(a0),s=X(c.x+r*Math.cos(a))+' '+Y(c.y+r*Math.sin(a))+' m\n';
+  for(let i=0;i<n;i++){const kk=4/3*Math.tan(stp/4),a1=a+stp,x0=c.x+r*Math.cos(a),y0=c.y+r*Math.sin(a),x3=c.x+r*Math.cos(a1),y3=c.y+r*Math.sin(a1);
+   s+=`${X(x0-kk*r*Math.sin(a))} ${Y(y0+kk*r*Math.cos(a))} ${X(x3+kk*r*Math.sin(a1))} ${Y(y3-kk*r*Math.cos(a1))} ${X(x3)} ${Y(y3)} c\n`;a=a1}return s};
+ const imgs=[];
+ const tC=(s,px,py,th,rot,c)=>{const R=rad(rot||0),co=Math.cos(R),si=Math.sin(R);
+  if(/^[\x20-\x7e]*$/.test(s))return`${c} rg BT /F1 ${th.toFixed(3)} Tf ${co.toFixed(5)} ${si.toFixed(5)} ${(-si).toFixed(5)} ${co.toFixed(5)} ${px.toFixed(3)} ${py.toFixed(3)} Tm (${s.replace(/[\\()]/g,'\\$&')}) Tj ET\n`;
+  const fp=96,cvv=document.createElement('canvas'),g=cvv.getContext('2d');g.font=fp+'px '+FONT;const tw=Math.ceil(g.measureText(s).width)+4,hh=Math.ceil(fp*1.5),base=Math.round(fp*1.12);
+  cvv.width=tw;cvv.height=hh;g.font=fp+'px '+FONT;g.fillStyle='#000';g.fillText(s,2,base);const d=g.getImageData(0,0,tw,hh).data,al=new Uint8Array(tw*hh);for(let i=0;i<al.length;i++)al[i]=d[i*4+3];
+  const sc=th/fp,wP=tw*sc,hP=hh*sc,lx=-2*sc,desc=(hh-base)*sc,dx=lx*co+desc*si,dy=lx*si-desc*co;
+  const r=`q ${(wP*co).toFixed(4)} ${(wP*si).toFixed(4)} ${(-hP*si).toFixed(4)} ${(hP*co).toFixed(4)} ${(px+dx).toFixed(3)} ${(py+dy).toFixed(3)} cm /Im${imgs.length} Do Q\n`;imgs.push({w:tw,h:hh,a:al,c});return r};
+ const txtP=(it,c)=>tC(it.s,+X(it.p.x),+Y(it.p.y),it.h*k,it.rot,c);
+ const dashP=e=>{const p=ltPat(e);return p.length?'['+p.map(v=>Math.max(Math.abs(v)*st.lts*k,.01).toFixed(3)).join(' ')+'] 0 d\n':'[] 0 d\n'};
+ let cs=`q ${(L.rx*MM).toFixed(2)} ${(L.ry*MM).toFixed(2)} ${(L.rw*MM).toFixed(2)} ${(L.rh*MM).toFixed(2)} re W n\n0.6 w 1 J 1 j\n`;
+ const one=e=>{if(!vis(e))return;if(e.t==='insert'){for(const q of kids(e))one(q);return}const c=rgb(e);
+  if(e.t==='hatch'){cs+=c+' rg '+c+' RG [] 0 d\n';const HL=hatchLines(e);if(e.pat==='SOLID'||HL.dense)cs+=e.loops.map(r=>r.map((p,i)=>`${X(p.x)} ${Y(p.y)} ${i?'l':'m'}`).join(' ')+' h').join('\n')+' f*\n';
+   else{cs+='0.3 w\n';for(const[a,q]of HL)cs+=`${X(a.x)} ${Y(a.y)} m ${X(q.x)} ${Y(q.y)} l S\n`;cs+='0.6 w\n'}return}
+  if(e.t==='text'){for(const it of textItems(e))cs+=txtP(it,c);return}
+  if(e.t==='dim'||e.t==='leader'){const G=geom(e);cs+=c+' RG '+c+' rg [] 0 d\n';for(const[a,q]of G.L)cs+=`${X(a.x)} ${Y(a.y)} m ${X(q.x)} ${Y(q.y)} l S\n`;
+   for(const kk of G.C)cs+=arcP(kk.c,kk.r,kk.s,sweep(kk))+'S\n';for(const t of G.A)cs+=`${X(t[0].x)} ${Y(t[0].y)} m ${X(t[1].x)} ${Y(t[1].y)} l ${X(t[2].x)} ${Y(t[2].y)} l h f\n`;for(const it of G.T)cs+=txtP(it,c);return}
+  cs+=c+' RG\n'+dashP(e);
+  if(e.t==='line')cs+=`${X(e.a.x)} ${Y(e.a.y)} m ${X(e.b.x)} ${Y(e.b.y)} l S\n`;
+  else if(e.t==='poly')cs+=e.pts.map((p,i)=>`${X(p.x)} ${Y(p.y)} ${i?'l':'m'}`).join(' ')+(e.closed?' h':'')+' S\n';
+  else if(e.t==='circle')cs+=arcP(e.c,e.r,0,360)+'h S\n';
+  else if(e.t==='arc')cs+=arcP(e.c,e.r,e.s,sweep(e))+'S\n'};
+ for(const e of list)one(e);cs+='Q\n[] 0 d\n';
+ if(o.tb){const T=tbCells(L),R=(x0,y0,x1,y1)=>`${(x0*MM).toFixed(2)} ${(y0*MM).toFixed(2)} ${((x1-x0)*MM).toFixed(2)} ${((y1-y0)*MM).toFixed(2)} re S\n`,v={...o.tb,scale:L.label};
+  cs+='0 0 0 RG 1.2 w\n'+R(L.m,L.m,L.pw-L.m,L.ph-L.m)+'0.8 w\n'+`${(L.m*MM).toFixed(2)} ${(L.y1=(L.m+L.TB))*MM} m ${((L.pw-L.m)*MM).toFixed(2)} ${(L.m+L.TB)*MM} l S\n0.5 w\n`;
+  for(const[lb,f,x0,y0,x1,y1,th]of T.cells){cs+=R(x0,y0,x1,y1);cs+=tC(lb,(x0+1.5)*MM,(y1-3.2)*MM,2*MM,0,'0.400 0.400 0.400');if(v[f])cs+=tC(String(v[f]),(x0+2)*MM,(y0+2.6)*MM,th*MM,0,'0.000 0.000 0.000')}}
+ const enc=new TextEncoder(),parts=[],offs=[];let len=0;const put=x=>{const u=typeof x==='string'?enc.encode(x):x;parts.push(u);len+=u.length};
+ const defl=async u=>{if(typeof CompressionStream==='undefined')return null;try{return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer())}catch(e){return null}};
+ const obj=async(n,dict,data)=>{offs[n]=len;put(n+' 0 obj\n');if(data){const z=await defl(data),s=z||data;put(dict.replace('>>',` /Length ${s.length}${z?' /Filter /FlateDecode':''} >>`)+'\nstream\n');put(s);put('\nendstream')}else put(dict);put('\nendobj\n')};
+ put('%PDF-1.4\n%âãÏÓ\n');
+ await obj(1,'<< /Type /Catalog /Pages 2 0 R >>');await obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+ await obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW.toFixed(2)} ${PH.toFixed(2)}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /XObject << ${imgs.map((m,i)=>`/Im${i} ${6+2*i} 0 R`).join(' ')} >> >> >>`);
+ await obj(4,'<< >>',enc.encode(cs));await obj(5,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+ for(let i=0;i<imgs.length;i++){const m=imgs[i],cl=m.c.split(' ').map(v=>Math.round(+v*255)),px=new Uint8Array(m.w*m.h*3);for(let j=0;j<m.w*m.h;j++){px[j*3]=cl[0];px[j*3+1]=cl[1];px[j*3+2]=cl[2]}
+  await obj(6+2*i,`<< /Type /XObject /Subtype /Image /Width ${m.w} /Height ${m.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask ${7+2*i} 0 R >>`,px);
+  await obj(7+2*i,`<< /Type /XObject /Subtype /Image /Width ${m.w} /Height ${m.h} /ColorSpace /DeviceGray /BitsPerComponent 8 >>`,m.a)}
+ const n=6+2*imgs.length,xr=len;put(`xref\n0 ${n}\n0000000000 65535 f \n`+offs.slice(1,n).map(q=>String(q).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF\n`);
+ return{blob:new Blob(parts,{type:'application/pdf'}),k,paper:o.paper+(PW>PH?' แนวนอน':' แนวตั้ง'),scale:L.label,over:L.over}}
+function plotPreview(o){const c=$('#plV'),g=c.getContext('2d'),W0=c.clientWidth||380,H0=c.clientHeight||270,dpr=devicePixelRatio||1;c.width=W0*dpr;c.height=H0*dpr;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W0,H0);
+ const L=plotLayout(o);if(!L)return null;const s=Math.min((W0-16)/L.pw,(H0-16)/L.ph),ox=(W0-L.pw*s)/2,oy=(H0-L.ph*s)/2,MX=x=>ox+x*s,MY=y=>oy+(L.ph-y)*s;
+ g.fillStyle='#fff';g.shadowColor='rgba(0,0,0,.4)';g.shadowBlur=8;g.fillRect(ox,oy,L.pw*s,L.ph*s);g.shadowBlur=0;
+ g.save();g.beginPath();g.rect(MX(L.rx),MY(L.ry+L.rh),L.rw*s,L.rh*s);g.clip();g.translate(MX(L.rx),MY(L.ry+L.rh));
+ scene(g,L.rw*s,L.rh*s,{x:(L.b[0]+L.b[2])/2,y:(L.b[1]+L.b[3])/2,s:L.k*s},{keep:true,ink:'#111',lw:.7,bw:o.bw,print:true});g.restore();
+ if(o.tb){const T=tbCells(L),Rr=(x0,y0,x1,y1)=>g.strokeRect(MX(x0),MY(y1),(x1-x0)*s,(y1-y0)*s);g.strokeStyle='#111';g.lineWidth=1.2;Rr(L.m,L.m,L.pw-L.m,L.ph-L.m);g.lineWidth=.6;g.beginPath();g.moveTo(MX(L.m),MY(L.m+L.TB));g.lineTo(MX(L.pw-L.m),MY(L.m+L.TB));g.stroke();
+  const v={...o.tb,scale:L.label};g.fillStyle='#111';for(const[lb,f,x0,y0,x1,y1,th]of T.cells){Rr(x0,y0,x1,y1);if(v[f]){g.font=Math.max(5,th*s)+'px '+FONT;g.fillText(String(v[f]),MX(x0+2),MY(y0+2.6),(x1-x0-3)*s)}}}
+ else{g.strokeStyle='rgba(47,124,246,.6)';g.setLineDash([4,3]);g.strokeRect(MX(L.rx),MY(L.ry+L.rh),L.rw*s,L.rh*s);g.setLineDash([])}
+ return L}
+function plotDialog(area){return new Promise(res=>{const d=$('#pl'),P=st.plot||(st.plot={paper:'A4',orient:'auto',N:'0',uf:'1',tbOn:true,bw:false,ar:'e',tb:{proj:'',title:'',no:'',by:'',date:new Date().toISOString().slice(0,10),note:''}});
+ if(area)P.ar='w';const f={paper:$('#plP'),orient:$('#plO'),N:$('#plS'),uf:$('#plU'),ar:$('#plA')};for(const k in f)f[k].value=P[k];$('#plC').value=P.cN||'';$('#plT').checked=P.tbOn;$('#plB').checked=P.bw;
+ $('#plA').querySelector('[value="w"]').disabled=!area;if(!area&&P.ar==='w')f.ar.value=P.ar='e';
+ document.querySelectorAll('#pl [data-tb]').forEach(i=>i.value=P.tb[i.dataset.tb]||'');
+ const vb=()=>{const a=toW(0,H()),b=toW(W(),0);return[a.x,a.y,b.x,b.y]};
+ const read=()=>{for(const k in f)P[k]=f[k].value;P.cN=$('#plC').value;P.tbOn=$('#plT').checked;P.bw=$('#plB').checked;document.querySelectorAll('#pl [data-tb]').forEach(i=>P.tb[i.dataset.tb]=i.value);
+  const N=P.N==='c'?parseFloat(P.cN)||0:+P.N;$('#plCL').style.display=P.N==='c'?'':'none';$('#plTB').style.display=P.tbOn?'':'none';
+  return{paper:P.paper,orient:P.orient,N,uf:+P.uf,tb:P.tbOn?{...P.tb}:null,bw:P.bw,area:P.ar==='v'?vb():P.ar==='w'?area:null}};
+ const upd2=()=>{const o=read(),L=plotPreview(o);$('#plI').textContent=L?`มาตราส่วน ${L.label} · แบบบนกระดาษ ${(L.w*L.k).toFixed(0)}×${(L.h*L.k).toFixed(0)} มม. ในพื้นที่ ${L.rw.toFixed(0)}×${L.rh.toFixed(0)} มม.`+(L.over?' — แบบใหญ่เกินพื้นที่ ส่วนเกินจะถูกตัด เลือกมาตราส่วนที่เล็กลงหรือกระดาษใหญ่ขึ้น':''):'ไม่มีอะไรให้พิมพ์';$('#plI').classList.toggle('warn',!!(L&&L.over))};
+ d.oninput=d.onchange=upd2;let done=false;const fin=v=>{if(done)return;done=true;d.oninput=d.onchange=null;try{d.close()}catch(e){d.removeAttribute('open')}save();res(v)};
+ $('#plGo').onclick=()=>fin(read());$('#plX').onclick=()=>fin(null);$('#plW').onclick=()=>{read();fin({pick:true})};d.onclose=()=>fin(null);
+ try{d.showModal()}catch(e){d.setAttribute('open','')}requestAnimationFrame(upd2)})}
+
+/* ---------- linetypes, text, dimensions ---------- */
+const LT={CONTINUOUS:[],DASHED:[.5,-.25],HIDDEN:[.25,-.125],CENTER:[1.25,-.25,.25,-.25],PHANTOM:[1.25,-.25,.25,-.25,.25,-.25],DOT:[0,-.25],DASHDOT:[.5,-.25,0,-.25]};
+const LTN={BYLAYER:'ตามเลเยอร์',CONTINUOUS:'ต่อเนื่อง',DASHED:'เส้นประ',HIDDEN:'เส้นซ่อน',CENTER:'เส้นศูนย์กลาง',PHANTOM:'เส้นแฟนทอม',DOT:'เส้นจุด',DASHDOT:'เส้นประจุด'};
+const LTD={CONTINUOUS:'Solid line',DASHED:'Dashed __ __ __',HIDDEN:'Hidden _ _ _',CENTER:'Center ____ _ ____',PHANTOM:'Phantom ____ _ _ ____',DOT:'Dot . . . .',DASHDOT:'Dash dot __ . __'};
+const isAnno=e=>e.t==='text'||e.t==='dim'||e.t==='leader';
+const ltOf=e=>e.lt&&e.lt!=='BYLAYER'&&LT[e.lt]?e.lt:(LT[layerOf(e).lt]?layerOf(e).lt:'CONTINUOUS');
+const ltPat=e=>isAnno(e)||e.t==='hatch'||e.t==='insert'?[]:LT[ltOf(e)];
+function dash(e,sc){const p=ltPat(e);if(!p.length)return[];const a=p.map(v=>Math.abs(v)*st.lts*sc);if(a.reduce((x,y)=>x+y,0)<4)return[];return a.map(v=>Math.max(v,.01))}
+const mctx=document.createElement('canvas').getContext('2d');
+const measureW=(s,h)=>{mctx.font='100px '+FONT;return mctx.measureText(s).width*h/100};
+function textItems(e){const R=rad(e.rot||0),si=Math.sin(R),co=Math.cos(R);return String(e.s).split('\n').map((s,i)=>({p:{x:e.p.x+si*1.6*e.h*i,y:e.p.y-co*1.6*e.h*i},rot:e.rot||0,h:e.h,s}))}
+function itC(it){const R=rad(it.rot||0),u={x:Math.cos(R),y:Math.sin(R)},v={x:-u.y,y:u.x},w=measureW(it.s,it.h),p=it.p,f=(a,b)=>({x:p.x+u.x*a+v.x*b,y:p.y+u.y*a+v.y*b});return[f(0,-.3*it.h),f(w,-.3*it.h),f(w,it.h),f(0,it.h)]}
+const fx=v=>(+v).toFixed(st.dp);
+const fmtA=v=>(+v).toFixed(st.dp>0?1:0).replace(/\.0$/,'');
+const dtxt=(e,v)=>e.txt&&e.txt.trim()?e.txt.replace(/<>/g,v):v;
+function arrow(tip,dx,dy){const L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,a=st.da,b={x:tip.x-ux*a,y:tip.y-uy*a},w=a/6;return[tip,{x:b.x-uy*w,y:b.y+ux*w},{x:b.x+uy*w,y:b.y-ux*w}]}
+function upright(r){r=nrm(r);return r>90+1e-9&&r<=270+1e-9?r-180:r}
+function ctext(m,rot,s,off){const h=st.dt,R=rad(rot),w=measureW(s,h),ux=Math.cos(R),uy=Math.sin(R);return{p:{x:m.x-ux*w/2-uy*off,y:m.y-uy*w/2+ux*off},rot,h,s}}
+function dimG(e){const h=st.dt,ofs=h*.25,ex=h*.5,gap=h*.4,G={L:[],C:[],A:[],T:[],v:0};
+ if(e.k==='lin'||e.k==='ali'){const th=e.k==='ali'?Math.atan2(e.p2.y-e.p1.y,e.p2.x-e.p1.x):rad(e.rot||0),u={x:Math.cos(th),y:Math.sin(th)},n={x:-u.y,y:u.x};
+  const pr=p=>{const k=(e.pos.x-p.x)*n.x+(e.pos.y-p.y)*n.y;return{x:p.x+n.x*k,y:p.y+n.y*k,k}},d1=pr(e.p1),d2=pr(e.p2);
+  for(const[p,d]of[[e.p1,d1],[e.p2,d2]]){const s=Math.sign(d.k)||1,L=Math.abs(d.k),st0=L>ofs?{x:p.x+n.x*s*ofs,y:p.y+n.y*s*ofs}:{x:d.x,y:d.y};G.L.push([st0,{x:d.x+n.x*s*ex,y:d.y+n.y*s*ex}])}
+  const D1={x:d1.x,y:d1.y},D2={x:d2.x,y:d2.y},len=D(D1,D2);G.v=Math.abs((e.p2.x-e.p1.x)*u.x+(e.p2.y-e.p1.y)*u.y);G.L.push([D1,D2]);
+  if(len>1e-9){const dx=(D1.x-D2.x)/len,dy=(D1.y-D2.y)/len;
+   if(len>st.da*2.6)G.A.push(arrow(D1,dx,dy),arrow(D2,-dx,-dy));
+   else{G.A.push(arrow(D1,-dx,-dy),arrow(D2,dx,dy));G.L.push([D1,{x:D1.x+dx*st.da*2,y:D1.y+dy*st.da*2}],[D2,{x:D2.x-dx*st.da*2,y:D2.y-dy*st.da*2}])}}
+  G.tm=mid(D1,D2);G.dp=D2;G.T.push(ctext(G.tm,upright(deg(th)),dtxt(e,fx(G.v)),gap));return G}
+ if(e.k==='rad'||e.k==='dia'){const dx=e.q.x-e.c.x,dy=e.q.y-e.c.y,L=Math.hypot(dx,dy)||1,u={x:dx/L,y:dy/L},P1={x:e.c.x+u.x*e.r,y:e.c.y+u.y*e.r},P2={x:e.c.x-u.x*e.r,y:e.c.y-u.y*e.r};
+  const dia=e.k==='dia',v=dia?2*e.r:e.r,s=dtxt(e,(dia?'Ø':'R')+fx(v)),out=L>e.r+1e-9;G.v=v;G.tm=e.q;G.p1=P1;G.p2=P2;if(dia)G.L.push([P2,P1]);
+  if(out){G.L.push([P1,e.q]);G.A.push(arrow(P1,-u.x,-u.y));if(dia)G.A.push(arrow(P2,u.x,u.y));const sg=u.x>=0?1:-1,w=measureW(s,h);
+   G.L.push([e.q,{x:e.q.x+sg*(w+gap*2),y:e.q.y}]);G.T.push({p:{x:sg>0?e.q.x+gap:e.q.x-gap-w,y:e.q.y+gap},rot:0,h,s})}
+  else{if(!dia)G.L.push([e.c,P1]);G.A.push(arrow(P1,u.x,u.y));if(dia)G.A.push(arrow(P2,-u.x,-u.y));G.T.push(ctext(e.q,0,s,gap))}return G}
+ if(e.k==='ang'){const X=lineInt(e.a1,e.b1,e.a2,e.b2);if(!X)return G;const L1=[e.a1,e.b1],L2=[e.a2,e.b2],al=[deg(Math.atan2(e.b1.y-e.a1.y,e.b1.x-e.a1.x)),deg(Math.atan2(e.b2.y-e.a2.y,e.b2.x-e.a2.x))];
+  const ph=deg(Math.atan2(e.q.y-X.y,e.q.x-X.x)),R=Math.max(D(X,e.q),1e-9);let S=null;
+  for(const r1 of[al[0],al[0]+180])for(const r2 of[al[1],al[1]+180])for(const[s,en,ls,le]of[[r1,r2,L1,L2],[r2,r1,L2,L1]]){const sw=nrm(en-s);if(sw>1e-6&&sw<180-1e-6&&inArc({s,e:en},ph))S={s,e:en,ls,le}}
+  if(!S)return G;const sw=nrm(S.e-S.s);G.v=sw;G.C.push({c:X,r:R,s:S.s,e:S.e});
+  for(const[a,Ln]of[[S.s,S.ls],[S.e,S.le]]){const u={x:Math.cos(rad(a)),y:Math.sin(rad(a))},dm=Math.max(0,...Ln.map(p=>(p.x-X.x)*u.x+(p.y-X.y)*u.y));if(R>dm+1e-9)G.L.push([{x:X.x+u.x*(dm+ofs),y:X.y+u.y*(dm+ofs)},{x:X.x+u.x*(R+ex),y:X.y+u.y*(R+ex)}])}
+  G.A.push(arrow(pA(X,R,S.s),Math.sin(rad(S.s)),-Math.cos(rad(S.s))),arrow(pA(X,R,S.e),-Math.sin(rad(S.e)),Math.cos(rad(S.e))));
+  const m=S.s+sw/2,r0=nrm(m-90),r1=upright(r0),fl=Math.abs(nrm(r1)-r0)>1;G.tm=pA(X,R,m);G.T.push(ctext(G.tm,r1,dtxt(e,fmtA(sw)+'°'),fl?-(gap+h):gap));return G}
+ return G}
+function leaderG(e){const h=st.dt,G={L:[],C:[],A:[],T:[]},P=e.pts;if(P.length<2)return G;for(let i=0;i<P.length-1;i++)G.L.push([P[i],P[i+1]]);
+ G.A.push(arrow(P[0],P[0].x-P[1].x,P[0].y-P[1].y));G.tm=P[P.length-1];
+ if(e.s){const a=P[P.length-2],b=P[P.length-1],sg=b.x>=a.x?1:-1,end={x:b.x+sg*h,y:b.y};G.L.push([b,end]);
+  e.s.split('\n').forEach((s,i)=>{const w=measureW(s,h);G.T.push({p:{x:sg>0?end.x+h*.4:end.x-h*.4-w,y:b.y-h/2-i*1.6*h},rot:0,h,s})})}
+ return G}
+const geom=e=>e.t==='dim'?dimG(e):leaderG(e);
+function gSamples(e){const r=[];if(e.t==='text'){for(const it of textItems(e))r.push(...itC(it));return r}const G=geom(e);
+ for(const[a,b]of G.L)r.push(a,b);for(const k of G.C){const w=sweep(k);for(let i=0;i<=12;i++)r.push(pA(k.c,k.r,k.s+w*i/12))}for(const t of G.A)r.push(...t);for(const it of G.T)r.push(...itC(it));
+ if(!r.length)r.push(...(e.pts||[e.p1||e.c||e.q||{x:0,y:0}]));return r}
+function gHit(e,p){const inIt=it=>{const R=rad(it.rot||0),dx=p.x-it.p.x,dy=p.y-it.p.y,x=dx*Math.cos(R)+dy*Math.sin(R),y=-dx*Math.sin(R)+dy*Math.cos(R);return x>=0&&x<=measureW(it.s,it.h)&&y>=-.3*it.h&&y<=it.h};
+ if(e.t==='text')return textItems(e).some(inIt)?0:Infinity;const G=geom(e);let m=Infinity;
+ for(const[a,b]of G.L)m=Math.min(m,segD(p,a,b));for(const k of G.C)if(inArc(k,deg(Math.atan2(p.y-k.c.y,p.x-k.c.x))))m=Math.min(m,Math.abs(D(p,k.c)-k.r));
+ for(const t of G.A)m=Math.min(m,D(p,t[0]));if(G.T.some(inIt))m=0;return m}
+function drawIt(g,it,S,sc){const[x,y]=S(it.p),px=it.h*sc;if(px<1.5)return;g.save();g.translate(x,y);g.rotate(-rad(it.rot||0));g.font=px+'px '+FONT;g.fillText(it.s,0,0);g.restore()}
+function drawG(g,G,S,sc){g.beginPath();for(const[a,b]of G.L){g.moveTo(...S(a));g.lineTo(...S(b))}g.stroke();
+ for(const k of G.C){const[x,y]=S(k.c);g.beginPath();g.arc(x,y,k.r*sc,-rad(k.s),-rad(k.e),true);g.stroke()}
+ for(const t of G.A){g.beginPath();t.forEach((p,i)=>i?g.lineTo(...S(p)):g.moveTo(...S(p)));g.closePath();g.fill()}for(const it of G.T)drawIt(g,it,S,sc)}
+const PK={lin:['p1','p2','pos'],ali:['p1','p2','pos'],rad:['c','q'],dia:['c','q'],ang:['a1','b1','a2','b2','q']};
+function bust(){for(const e of ents)if(e._b)e._b=null}
+function mtDialog(s,h,title){return new Promise(res=>{const d=$('#mtd');$('#mtTitle').textContent=title||'ข้อความหลายบรรทัด';$('#mtT').value=s;$('#mtH').value=h;let done=false;const fin=v=>{if(done)return;done=true;try{d.close()}catch(e){d.removeAttribute('open')}res(v)};
+ $('#mtOk').onclick=()=>{const t=$('#mtT').value.replace(/\s+$/,''),hh=parseFloat($('#mtH').value);fin(t.trim()?{s:t,h:hh>0?hh:h}:null)};$('#mtNo').onclick=()=>fin(null);d.onclose=()=>fin(null);
+ try{d.showModal()}catch(e){d.setAttribute('open','')}setTimeout(()=>{$('#mtT').focus()},30)})}
+
+
+/* ---------- hatch & blocks ---------- */
+const HP={SOLID:[],ANSI31:[[45,3.175]],ANSI37:[[45,3.175],[135,3.175]],NET:[[0,3.175],[90,3.175]],LINE:[[0,3.175]]};
+const HPN={SOLID:'ทึบ',ANSI31:'เส้นเอียง 45°',ANSI37:'ตาข่ายทแยง',NET:'ตาข่ายตั้งฉาก',LINE:'เส้นขนาน'};
+let blocks={};
+const special=e=>isAnno(e)||e.t==='hatch'||e.t==='insert';
+function ringArea(P){let s=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];s+=a.x*b.y-b.x*a.y}return s/2}
+function inRing(p,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c}
+const inLoops=(p,L)=>L.reduce((c,r)=>inRing(p,r)?!c:c,false);
+function hatchArea(e){const L=e.loops.map(r=>Math.abs(ringArea(r)));let s=0;e.loops.forEach((r,i)=>{const d=e.loops.filter((o,j)=>j!==i&&inRing(r[0],o)).length;s+=d%2?-L[i]:L[i]});return Math.abs(s)}
+function hatchLines(e,max=6000){if(e._h)return e._h;const out=[],fam=HP[e.pat]||[],sc=e.sc||1;let n=0;
+ for(const[a0,sp0]of fam){const a=rad(a0+(e.ang||0)),u={x:Math.cos(a),y:Math.sin(a)},nn={x:-u.y,y:u.x},sp=sp0*sc;let lo=Infinity,hi=-Infinity;
+  for(const r of e.loops)for(const p of r){const d=p.x*nn.x+p.y*nn.y;lo=Math.min(lo,d);hi=Math.max(hi,d)}
+  if((hi-lo)/sp>max){out.length=0;out.dense=true;break}
+  for(let k=Math.ceil(lo/sp);k*sp<=hi;k++){const d=k*sp,ts=[];
+   for(const r of e.loops)for(let i=0;i<r.length;i++){const p=r[i],q=r[(i+1)%r.length],dp=p.x*nn.x+p.y*nn.y,dq=q.x*nn.x+q.y*nn.y;if((dp>d)!==(dq>d)){const f=(d-dp)/(dq-dp);ts.push((p.x+(q.x-p.x)*f)*u.x+(p.y+(q.y-p.y)*f)*u.y)}}
+   ts.sort((x,y)=>x-y);for(let i=0;i+1<ts.length;i+=2){const P=t=>({x:nn.x*d+u.x*t,y:nn.y*d+u.y*t});out.push([P(ts[i]),P(ts[i+1])]);n++}}}
+ Object.defineProperty(e,'_h',{value:out,enumerable:false,writable:true});return out}
+function trapz(loops){const ys=[...new Set(loops.flatMap(r=>r.map(p=>p.y)))].sort((a,b)=>a-b),E=[];for(const r of loops)for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];if(a.y!==b.y)E.push(a.y<b.y?[a,b]:[b,a])}
+ const xa=(e,y)=>e[0].x+(e[1].x-e[0].x)*(y-e[0].y)/(e[1].y-e[0].y),out=[];
+ for(let i=0;i+1<ys.length;i++){const y0=ys[i],y1=ys[i+1],ym=(y0+y1)/2,act=E.filter(e=>e[0].y<=y0&&e[1].y>=y1).sort((p,q)=>xa(p,ym)-xa(q,ym));
+  for(let j=0;j+1<act.length;j+=2)out.push([{x:xa(act[j],y0),y:y0},{x:xa(act[j+1],y0),y:y0},{x:xa(act[j],y1),y:y1},{x:xa(act[j+1],y1),y:y1}])}return out}
+function tess(e){if(e.t==='circle'){const r=[];for(let i=0;i<72;i++)r.push(pA(e.c,e.r,i*5));return r}if(e.t==='poly')return e.pts.slice();return null}
+function flatVis(){const r=[];for(const e of ents){if(!vis(e))continue;if(e.t==='insert'){for(const k of kids(e))if(vis(k)&&!isAnno(k)&&k.t!=='hatch')r.push(k)}else if(!isAnno(e)&&e.t!=='hatch')r.push(e)}return r}
+function findRegion(p0){const src=flatVis(),S=[];
+ for(const e of src){if(e.t==='line')S.push([e.a,e.b]);else if(e.t==='poly')S.push(...segs(e));else if(e.t==='circle'||e.t==='arc'){const w=e.t==='circle'?360:sweep(e),n=Math.max(8,Math.ceil(w/5)),s=e.t==='circle'?0:e.s;for(let i=0;i<n;i++)S.push([pA(e.c,e.r,s+w*i/n),pA(e.c,e.r,s+w*(i+1)/n)])}}
+ if(!S.length)return null;const bb=extents(src),diag=Math.hypot(bb[2]-bb[0],bb[3]-bb[1])||1,tol=diag*1e-7;
+ const T=S.map(()=>[0,1]);const sb=S.map(([a,b])=>[Math.min(a.x,b.x),Math.min(a.y,b.y),Math.max(a.x,b.x),Math.max(a.y,b.y)]);
+ for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++){const A=sb[i],B=sb[j];if(A[2]<B[0]-tol||B[2]<A[0]-tol||A[3]<B[1]-tol||B[3]<A[1]-tol)continue;
+  const[a,b]=S[i],[c,d]=S[j],den=(b.x-a.x)*(d.y-c.y)-(b.y-a.y)*(d.x-c.x);if(Math.abs(den)<1e-18)continue;
+  const t=((c.x-a.x)*(d.y-c.y)-(c.y-a.y)*(d.x-c.x))/den,u=((c.x-a.x)*(b.y-a.y)-(c.y-a.y)*(b.x-a.x))/den;if(t>-1e-9&&t<1+1e-9&&u>-1e-9&&u<1+1e-9){T[i].push(t);T[j].push(u)}}
+ const nodes=[],nk=new Map(),key=p=>Math.round(p.x/tol)+','+Math.round(p.y/tol),node=p=>{const k=key(p);if(!nk.has(k)){nk.set(k,nodes.length);nodes.push({x:p.x,y:p.y,adj:new Set()})}return nk.get(k)};
+ S.forEach(([a,b],i)=>{const ts=[...new Set(T[i].map(t=>Math.max(0,Math.min(1,t))))].sort((x,y)=>x-y);let prev=null;for(const t of ts){const n=node({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});if(prev!==null&&prev!==n){nodes[prev].adj.add(n);nodes[n].adj.add(prev)}prev=n}});
+ let ch=true;while(ch){ch=false;for(let i=0;i<nodes.length;i++){const n=nodes[i];if(n.adj.size===1){const j=[...n.adj][0];nodes[j].adj.delete(i);n.adj.clear();ch=true}}}
+ const p={x:p0.x,y:p0.y+diag*1.37e-9};let best=null,bx=Infinity;
+ nodes.forEach((u,i)=>{for(const j of u.adj){if(j<i)continue;const v=nodes[j];if((u.y>p.y)!==(v.y>p.y)){const x=u.x+(p.y-u.y)*(v.x-u.x)/(v.y-u.y);if(x>p.x&&x<bx){bx=x;best=[i,j]}}}});
+ if(!best)return null;let[a,b]=best;const A=nodes[a],B=nodes[b];if((B.x-A.x)*(p.y-A.y)-(B.y-A.y)*(p.x-A.x)<0)[a,b]=[b,a];
+ const ang=(i,j)=>Math.atan2(nodes[j].y-nodes[i].y,nodes[j].x-nodes[i].x),ring=[],s0=[a,b];let guard=0;
+ do{ring.push({x:nodes[b].x,y:nodes[b].y});const th=ang(b,a);let nx=a,bd=Infinity;for(const n of nodes[b].adj){let d=th-ang(b,n);while(d<=1e-12)d+=2*Math.PI;if(d<bd){bd=d;nx=n}}a=b;b=nx;if(++guard>200000)return null}while(!(a===s0[0]&&b===s0[1]));
+ if(ringArea(ring)<=0||!inRing(p0,ring))return null;const loops=[ring];
+ for(const e of src){if(e.t!=='circle'&&!(e.t==='poly'&&e.closed))continue;const r=tess(e);if(r.every(q=>inRing(q,ring))&&!r.some(q=>ring.some(z=>D(z,q)<tol*10)))loops.push(r)}
+ return loops}
+function insT(e){const b=blocks[e.name];if(!b)return null;const sx=e.sx==null?1:e.sx,sy=e.sy==null?1:e.sy,R=rad(e.rot||0),c=Math.cos(R),s=Math.sin(R);
+ return{p:q=>{const x=(q.x-b.base.x)*sx,y=(q.y-b.base.y)*sy;return{x:e.p.x+x*c-y*s,y:e.p.y+x*s+y*c}},a:a=>(e.rot||0)+deg(Math.atan2(sy*Math.sin(rad(a)),sx*Math.cos(rad(a)))),k:Math.abs(sx),m:sx*sy<0}}
+function kids(e,d=0){if(e._k)return e._k;const b=blocks[e.name],T=insT(e),r=[];
+ if(b&&T&&d<8)for(const c of b.ents){const n=xf(c,T);if((n.layer||'0')==='0')n.layer=e.layer;if(n.col===0)n.col=e.col;if(n.lt==='BYBLOCK')n.lt=e.lt;if(n.t==='insert')r.push(...kids(n,d+1));else r.push(n)}
+ Object.defineProperty(e,'_k',{value:r,enumerable:false,writable:true});return r}
+function bustIns(){for(const e of ents){if(e._k)e._k=null;if(e._b)e._b=null}}
+const uses=(n,t,d=0)=>d<10&&blocks[n]&&blocks[n].ents.some(c=>c.t==='insert'&&(c.name===t||uses(c.name,t,d+1)));
+function drawHatch(g,e,S,sc,hl){const path=()=>{g.beginPath();for(const r of e.loops){r.forEach((p,i)=>i?g.lineTo(...S(p)):g.moveTo(...S(p)));g.closePath()}};
+ if(hl){path();g.stroke();return}const fam=HP[e.pat]||[],L=e.pat==='SOLID'?null:hatchLines(e);
+ if(!L||L.dense||!fam.length||fam[0][1]*(e.sc||1)*sc<2.5){g.save();if(L)g.globalAlpha*=.3;path();g.fill('evenodd');g.restore();return}
+ const lw=g.lineWidth;g.lineWidth=Math.min(lw,.9);g.beginPath();for(const[a,b]of L){g.moveTo(...S(a));g.lineTo(...S(b))}g.stroke();g.lineWidth=lw}
+
+/* ---------- view ---------- */
+const W=()=>cv.clientWidth,H=()=>cv.clientHeight;
+const toW=(sx,sy)=>({x:view.x+(sx-W()/2)/view.s,y:view.y-(sy-H()/2)/view.s});
+function zoomAt(f,sx=W()/2,sy=H()/2){const w=toW(sx,sy);view.s=Math.min(1e6,Math.max(1e-6,view.s*f));view.x=w.x-(sx-W()/2)/view.s;view.y=w.y+(sy-H()/2)/view.s;upd();req()}
+function fit(b){if(!b)return;const w=Math.max(b[2]-b[0],1e-6),h=Math.max(b[3]-b[1],1e-6);view.x=(b[0]+b[2])/2;view.y=(b[1]+b[3])/2;view.s=Math.min(W()/w,Math.max(60,H()-130)/h)*0.86;if(!isFinite(view.s)||view.s<=0)view.s=12;view.y-=45/view.s;upd();req()}
+function zoomExt(){const b=extents();if(b)fit(b);else{view={x:0,y:0,s:12};req()}}
+
+/* ---------- drawing ---------- */
+let rq=0;const req=()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()})};
+function strokeEnt(g,e,S,sc,hl){
+ if(e.t==='insert'){for(const c of kids(e))strokeEnt(g,c,S,sc,hl);return}
+ if(e.t==='hatch'){drawHatch(g,e,S,sc,hl);return}
+ if(e.t==='text'){for(const it of textItems(e))drawIt(g,it,S,sc);return}
+ if(e.t==='dim'||e.t==='leader'){drawG(g,geom(e),S,sc);return}
+ g.beginPath();
+ if(e.t==='line'){g.moveTo(...S(e.a));g.lineTo(...S(e.b))}
+ else if(e.t==='poly'){e.pts.forEach((p,i)=>i?g.lineTo(...S(p)):g.moveTo(...S(p)));if(e.closed)g.closePath()}
+ else if(e.t==='circle'){const[x,y]=S(e.c);g.arc(x,y,e.r*sc,0,Math.PI*2)}
+ else if(e.t==='arc'){const[x,y]=S(e.c);g.arc(x,y,e.r*sc,-rad(e.s),-rad(e.e),true)}
+ g.stroke()}
+function scene(g,w,h,v,o){
+ const S=p=>[w/2+(p.x-v.x)*v.s,h/2-(p.y-v.y)*v.s];
+ if(o.bg){g.fillStyle=o.bg;g.fillRect(0,0,w,h)}else if(!o.keep)g.clearRect(0,0,w,h);
+ if(o.ui&&st.grid){let sp=st.step;while(sp*v.s<9)sp*=5;while(sp*v.s>90)sp/=5;
+  const x0=v.x-w/2/v.s,x1=v.x+w/2/v.s,y0=v.y-h/2/v.s,y1=v.y+h/2/v.s;g.lineWidth=1;
+  for(const[step,c]of[[sp,'rgba(255,255,255,.035)'],[sp*5,'rgba(255,255,255,.085)']]){g.strokeStyle=c;g.beginPath();
+   for(let x=Math.ceil(x0/step)*step;x<=x1;x+=step){const X=Math.round(S({x,y:0})[0])+.5;g.moveTo(X,0);g.lineTo(X,h)}
+   for(let y=Math.ceil(y0/step)*step;y<=y1;y+=step){const Y=Math.round(S({x:0,y})[1])+.5;g.moveTo(0,Y);g.lineTo(w,Y)}g.stroke()}}
+ if(o.ui){const[ox,oy]=S({x:0,y:0});g.lineWidth=1;g.strokeStyle='rgba(205,70,70,.55)';g.beginPath();g.moveTo(0,Math.round(oy)+.5);g.lineTo(w,Math.round(oy)+.5);g.stroke();
+  g.strokeStyle='rgba(70,180,90,.5)';g.beginPath();g.moveTo(Math.round(ox)+.5,0);g.lineTo(Math.round(ox)+.5,h);g.stroke()}
+ g.lineWidth=o.lw||1.2;g.lineCap='round';g.lineJoin='round';
+ const one=e=>{if(!vis(e))return;if(e.t==='insert'){for(const c of kids(e))one(c);return}let c=o.bw?'#111':colOf(e,o.ink);if(o.print&&!o.bw&&aci(e)===2)c='#b08d00';g.strokeStyle=c;g.fillStyle=c;g.setLineDash(dash(e,v.s));strokeEnt(g,e,S,v.s)};for(const e of ents)one(e);
+ g.setLineDash([]);return S}
+function ucs(g,h){const x=36,y=h-38;g.save();g.strokeStyle='#d5dbe2';g.fillStyle='#d5dbe2';g.lineWidth=1.2;g.beginPath();g.moveTo(x,y);g.lineTo(x+52,y);g.moveTo(x,y);g.lineTo(x,y-52);g.stroke();
+ g.strokeRect(x-4.5,y-4.5,9,9);g.font='12px '+FONT;g.fillText('X',x+58,y+4);g.fillText('Y',x-4,y-58);g.restore()}
+function draw(){
+ const w=W(),h=H(),dpr=devicePixelRatio||1;if(!w||!h)return;
+ if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);const S=scene(ctx,w,h,view,{ui:true});ucs(ctx,h);
+ const hl=(e,lw,c,dash)=>{ctx.save();ctx.lineWidth=lw;ctx.strokeStyle=c;ctx.fillStyle=c;ctx.setLineDash(dash||[]);strokeEnt(ctx,e,S,view.s,true);ctx.restore()};
+ if(hover&&!sel.has(hover))hl(hover,3,colOf(hover)+'aa');
+ const hg=!pending&&mouse.in?gripAt():null;
+ for(const e of sel){if(!vis(e))continue;hl(e,1.6,'#8ec2ff',[7,4]);for(const[p]of grips(e)){const[x,y]=S(p);ctx.fillStyle=hg&&D(hg.p,p)<1e-12?'#ff4d4f':'#3d7ff0';ctx.fillRect(x-4,y-4,8,8);ctx.strokeStyle='#cfe3ff';ctx.lineWidth=1;ctx.strokeRect(x-4,y-4,8,8)}}
+ if(preview&&pending){let g=[];try{g=preview(cur)||[]}catch(err){}ctx.save();ctx.setLineDash([6,4]);ctx.lineWidth=1.3;ctx.strokeStyle=ACC;ctx.fillStyle=ACC;for(const e of g)strokeEnt(ctx,e,S,view.s,true);ctx.restore()}
+ if(drag&&drag.win){const x=Math.min(drag.sx,mouse.sx),y=Math.min(drag.sy,mouse.sy),cr=mouse.sx<drag.sx,ww=Math.abs(mouse.sx-drag.sx),hh=Math.abs(mouse.sy-drag.sy);
+  ctx.save();ctx.fillStyle=cr?'rgba(60,200,90,.14)':'rgba(74,155,255,.16)';ctx.strokeStyle=cr?'#4fd27a':ACC;ctx.setLineDash(cr?[5,4]:[]);ctx.fillRect(x,y,ww,hh);ctx.strokeRect(x+.5,y+.5,ww,hh);ctx.restore()}
+ if(mouse.in){const[x,y]=S(cur);ctx.save();ctx.strokeStyle='#f2f4f6';ctx.lineWidth=1;ctx.beginPath();
+  if(panMode){ctx.arc(x,y,7,0,7);ctx.moveTo(x-12,y);ctx.lineTo(x+12,y);ctx.moveTo(x,y-12);ctx.lineTo(x,y+12)}
+  else{const pt=pending&&pending.kind==='point';ctx.moveTo(0,y+.5);ctx.lineTo(w,y+.5);ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,h);ctx.globalAlpha=.55;ctx.stroke();ctx.globalAlpha=1;ctx.beginPath();if(!pt)ctx.rect(x-5,y-5,10,10)}
+  ctx.stroke();
+  if(snapHit){const[a,b]=S(snapHit.p);ctx.strokeStyle=SNAPC;ctx.lineWidth=2;ctx.beginPath();
+   if(snapHit.k==='end')ctx.rect(a-6,b-6,12,12);else if(snapHit.k==='mid'){ctx.moveTo(a,b-7);ctx.lineTo(a+7,b+6);ctx.lineTo(a-7,b+6);ctx.closePath()}
+   else if(snapHit.k==='cen')ctx.arc(a,b,6,0,7);else if(snapHit.k==='int'){ctx.moveTo(a-6,b-6);ctx.lineTo(a+6,b+6);ctx.moveTo(a+6,b-6);ctx.lineTo(a-6,b+6)}
+   else{ctx.moveTo(a,b-7);ctx.lineTo(a+7,b);ctx.lineTo(a,b+7);ctx.lineTo(a-7,b);ctx.closePath()}ctx.stroke();
+   const lab={end:'จุดปลาย',mid:'จุดกึ่งกลาง',cen:'จุดศูนย์กลาง',quad:'ควอแดรนต์',int:'จุดตัด'}[snapHit.k];ctx.font='12px '+FONT;const tw=ctx.measureText(lab).width;
+   ctx.fillStyle='rgba(30,36,44,.92)';ctx.fillRect(a+12,b+10,tw+12,20);ctx.fillStyle='#ffd27a';ctx.fillText(lab,a+18,b+24)}
+  ctx.restore()}
+ props()}
+function upd(){const b=pending&&pending.base;let t=f4(cur.x)+', '+f4(cur.y)+', 0.0000';
+ if(b)t+='   ระยะ '+D(b,cur).toFixed(4)+' < '+nrm(deg(Math.atan2(cur.y-b.y,cur.x-b.x))).toFixed(1)+'°';
+ $('#xy').textContent=t;$('#zl').textContent=Math.round(view.s/12*100)+'%'}
+
+/* ---------- cursor & snapping ---------- */
+function updCursor(){
+ let w=toW(mouse.sx,mouse.sy);snapHit=null;hover=null;const tol=10/view.s;
+ if(!pending||pending.kind!=='point'){if(!panMode){let bd=7/view.s;for(const e of ents){if(!edit(e))continue;const b=bbox(e);if(w.x<b[0]-bd||w.x>b[2]+bd||w.y<b[1]-bd||w.y>b[3]+bd)continue;const d=hitD(e,w);if(d<bd){bd=d;hover=e}}}cur=w;upd();return}
+ if(st.osnap){let best=null,bd=tol;const near=[];
+  for(const e of ents){if(!vis(e))continue;const b=bbox(e);if(w.x<b[0]-tol||w.x>b[2]+tol||w.y<b[1]-tol||w.y>b[3]+tol)continue;
+   for(const[p,k]of snapPts(e)){const d=D(p,w);if(d<bd){bd=d;best={p,k}}}if(hitD(e,w)<tol)near.push(e)}
+  if(!best&&near.length>1){const S=near.flatMap(segs);for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++){const p=lineInt(S[i][0],S[i][1],S[j][0],S[j][1],true);if(p&&D(p,w)<bd){bd=D(p,w);best={p,k:'int'}}}}
+  if(best){snapHit=best;cur=best.p;upd();return}}
+ if(st.snap)w={x:Math.round(w.x/st.step)*st.step,y:Math.round(w.y/st.step)*st.step};
+ const b=pending.base;if(st.ortho&&b)w=Math.abs(w.x-b.x)>=Math.abs(w.y-b.y)?{x:w.x,y:b.y}:{x:b.x,y:w.y};
+ cur=w;upd()}
+
+/* ---------- command engine ---------- */
+function log(t,me){const d=document.createElement('div');d.textContent=t;if(me)d.className='me';logEl.append(d);while(logEl.children.length>300)logEl.firstChild.remove();logEl.scrollTop=1e9}
+function setPrompt(){promptEl.textContent=pending?pending.msg+':':'';cmdIn.placeholder=pending?'':'พิมพ์คำสั่ง';
+ document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',b.dataset.c===running||(b.dataset.c==='pan'&&panMode)))}
+function ask(kind,msg,o={}){return new Promise((res,rej)=>{pending={kind,msg,res,rej,...o};setPrompt();
+ if(queue.length){if(kind==='text'){const t=queue.join(' ');queue=[];feed(t)}else feed(queue.shift())}
+ updCursor();req()})}
+function done(v){const p=pending;pending=null;p.res(v)}
+function parsePt(s,base){s=s.replace(/\s/g,'');const rel=s[0]==='@';if(rel)s=s.slice(1);
+ const b=rel?(base||lastPt||{x:0,y:0}):{x:0,y:0};let m=s.match(/^(-?[\d.]+),(-?[\d.]+)$/);
+ if(m&&isNum(m[1])&&isNum(m[2]))return{x:b.x+ +m[1],y:b.y+ +m[2]};
+ m=s.match(/^(-?[\d.]+)<(-?[\d.]+)$/);if(m&&isNum(m[1])&&isNum(m[2]))return pA(b,+m[1],+m[2]);
+ if(!rel&&base&&isNum(s)){let a=Math.atan2(cur.y-base.y,cur.x-base.x);if(D(cur,base)<1e-12)a=0;return{x:base.x+ +s*Math.cos(a),y:base.y+ +s*Math.sin(a)}}
+ return null}
+function feed(t){const p=pending;if(!p)return;const s=t.trim(),low=s.toLowerCase();
+ if(s==='')return done({enter:true});
+ if(p.kind==='text')return done({text:t});
+ if(p.kws&&p.kws.includes(low))return done({kw:low});
+ if(p.kind==='point'){const pt=parsePt(s,p.base);if(pt)return done({pt})}
+ else if(p.kind==='num'){if(isNum(s))return done({num:+s});const pt=p.allowPt&&parsePt(s,p.base);if(pt)return done({pt})}
+ log('ข้อมูลไม่ถูกต้อง: '+s);queue=[]}
+function submit(t){cmdIn.value='';
+ if(pending){log(pending.msg+': '+t,1);if(pending.kind==='text'){feed(t);return}const k=t.trim()?t.trim().split(/\s+/):[''];queue.push(...k.slice(1));feed(k[0]);return}
+ const k=t.trim().split(/\s+/).filter(Boolean);if(!k.length){if(lastCmd)run(lastCmd);return}
+ hist.push(t.trim());hi=hist.length;queue=k.slice(1);run(k[0])}
+function cancel(user){const was=!!running;if(pending){const p=pending;pending=null;p.rej('cancel')}
+ running=null;preview=null;queue=[];runTok++;if(was)log('*ยกเลิก*');else if(user){if(panMode)panMode=false;else sel.clear()}setPrompt();updCursor();req()}
+async function run(n){n=String(n).toLowerCase();const name=ALIAS[n]||n,c=CMD[name];
+ if(!c){log('ไม่รู้จักคำสั่ง "'+n+'" — พิมพ์ help เพื่อดูรายการ');queue=[];return}
+ if(running)cancel(false);const tok=++runTok;running=name;if(!/^(undo|redo|pan|grip)$/.test(name))lastCmd=name;log('คำสั่ง: '+name.toUpperCase(),1);setPrompt();
+ try{await c()}catch(e){if(e!=='cancel'&&e!=='end'){log('ผิดพลาด: '+(e&&e.message||e));console.error(e)}}
+ if(tok===runTok){running=null;pending=null;preview=null;queue=[];setPrompt();save();updCursor();req()}}
+const need=r=>{if(r.enter)throw'end';return r};
+async function pt(msg,o={}){const r=need(await ask('point',msg,o));return r.pt}
+async function getSel(msg='เลือกวัตถุ'){const pre=[...sel].filter(edit);if(pre.length)return pre;sel.clear();
+ for(;;){const r=await ask('select',msg+' [All ทั้งหมด] (Enter เมื่อเสร็จ)',{kws:['all']});if(r.kw==='all'){ents.filter(edit).forEach(e=>sel.add(e));req()}if(sel.size&&(r.enter||r.kw))return[...sel];if(r.enter)throw'end'}}
+const snap=()=>JSON.stringify({e:ents,b:blocks});
+function pushU(){undoS.push(snap());if(undoS.length>150)undoS.shift();redoS=[];dirty=true;title()}
+function load(js){const d=JSON.parse(js);if(Array.isArray(d))ents=d;else{ents=d.e;blocks=d.b||{}}sel.clear();dirty=true;title()}
+const mk=o=>({...o,col:curCol,layer:curLayer,lt:curLt});
+function replace(olds,news){const m=new Map(olds.map((o,i)=>[o,news[i]]));ents=ents.map(e=>m.get(e)||e);sel=new Set(news)}
+function title(){$('#fname').textContent=fname+(dirty?'*':'');document.title=fname.replace(/\.dxf$/i,'')+' — DraftLine CAD'}
+
+const CMD={
+ async line(){let p0=await pt('ระบุจุดแรก'),first=p0,prev=p0,made=[];lastPt=p0;pushU();
+  for(;;){preview=c=>[{t:'line',a:prev,b:c}];const r=await ask('point','ระบุจุดถัดไป ['+(made.length>=2?'C ปิด / ':'')+'U ย้อน]',{base:prev,kws:['c','u']});
+   if(r.enter)break;
+   if(r.kw==='u'){if(made.length){const e=made.pop();ents.splice(ents.indexOf(e),1);prev=e.a}else log('ไม่มีเส้นให้ย้อน');continue}
+   if(r.kw==='c'){if(made.length>=2)ents.push(mk({t:'line',a:prev,b:first}));break}
+   const e=mk({t:'line',a:prev,b:r.pt});ents.push(e);made.push(e);prev=lastPt=r.pt;req()}
+  if(!made.length)undoS.pop()},
+ async pline(){const P=[await pt('ระบุจุดเริ่ม')];let closed=false;
+  for(;;){preview=c=>[{t:'poly',pts:[...P,c]}];const r=await ask('point','ระบุจุดถัดไป ['+(P.length>=3?'C ปิด / ':'')+'U ย้อน]',{base:P[P.length-1],kws:['c','u']});
+   if(r.enter)break;if(r.kw==='u'){if(P.length>1)P.pop();continue}if(r.kw==='c'){closed=P.length>=3;break}P.push(lastPt=r.pt)}
+  if(P.length>1){pushU();ents.push(mk({t:'poly',pts:P,closed}))}},
+ async circle(){const c=await pt('ระบุจุดศูนย์กลาง');preview=q=>[{t:'circle',c,r:D(c,q)||1e-9}];
+  const r=need(await ask('num','ระบุรัศมี [D เส้นผ่านศูนย์กลาง]',{base:c,allowPt:true,kws:['d']}));let R;
+  if(r.kw==='d'){preview=q=>[{t:'circle',c,r:D(c,q)/2||1e-9}];const q=need(await ask('num','ระบุเส้นผ่านศูนย์กลาง',{base:c,allowPt:true}));R=q.pt?D(c,q.pt)/2:q.num/2}else R=r.pt?D(c,r.pt):r.num;
+  if(!(R>0))throw new Error('รัศมีต้องมากกว่า 0');pushU();ents.push(mk({t:'circle',c,r:R}));lastPt=c},
+ async arc(){const a=await pt('ระบุจุดเริ่มของส่วนโค้ง');preview=q=>[{t:'line',a,b:q}];const b=await pt('ระบุจุดที่สองบนส่วนโค้ง',{base:a});
+  preview=q=>{const e=arc3(a,b,q);return e?[e]:[{t:'line',a,b:q}]};const c=await pt('ระบุจุดปลาย',{base:b});const e=arc3(a,b,c);
+  if(!e)throw new Error('จุดทั้งสามอยู่บนเส้นตรงเดียวกัน');pushU();ents.push(mk(e));lastPt=c},
+ async rect(){const a=await pt('ระบุมุมแรก');const R=q=>({t:'poly',closed:true,pts:[a,{x:q.x,y:a.y},q,{x:a.x,y:q.y}]});preview=q=>[R(q)];
+  const b=await pt('ระบุมุมตรงข้าม (หรือ @กว้าง,สูง)',{base:a});pushU();ents.push(mk(R(b)));lastPt=b},
+ async polygon(){const r0=need(await ask('num','จำนวนด้าน <6>'));const n=Math.max(3,Math.min(64,Math.round(r0.num||6)));const c=await pt('ระบุจุดศูนย์กลาง');
+  const P=q=>{const R=D(c,q),a0=deg(Math.atan2(q.y-c.y,q.x-c.x));return{t:'poly',closed:true,pts:Array.from({length:n},(_,i)=>pA(c,R,a0+360*i/n))}};preview=q=>[P(q)];
+  const r=need(await ask('num','ระบุรัศมี (วงล้อมรอบ)',{base:c,allowPt:true}));const q=r.pt||{x:c.x+r.num,y:c.y};pushU();ents.push(mk(P(q)))},
+ async text(){const p=await pt('ระบุจุดเริ่มข้อความ');const r=await ask('num','ความสูงตัวอักษร <'+st.th+'>',{base:p,allowPt:true});
+  if(r.num>0)st.th=r.num;else if(r.pt)st.th=D(p,r.pt)||st.th;const t=await ask('text','พิมพ์ข้อความ');if(t.enter||!t.text.trim())throw'end';
+  pushU();ents.push(mk({t:'text',p,h:st.th,s:t.text.trim(),rot:0}))},
+ async move(){await xfCmd('move')},async copy(){await xfCmd('copy')},
+ async rotate(){const o=await getSel();const b=await pt('ระบุจุดหมุน');preview=q=>o.map(e=>xf(e,Trot(b,deg(Math.atan2(q.y-b.y,q.x-b.x)))));
+  const r=need(await ask('num','ระบุมุมหมุน (องศา)',{base:b,allowPt:true}));const g=r.pt?deg(Math.atan2(r.pt.y-b.y,r.pt.x-b.x)):r.num;pushU();replace(o,o.map(e=>xf(e,Trot(b,g))))},
+ async scale(){const o=await getSel();const b=await pt('ระบุจุดอ้างอิง');preview=q=>o.map(e=>xf(e,Tsc(b,D(b,q)||1e-9)));
+  const r=need(await ask('num','ระบุตัวคูณขนาด',{base:b,allowPt:true}));const k=r.pt?D(b,r.pt):r.num;if(!(k>0))throw new Error('ตัวคูณต้องมากกว่า 0');pushU();replace(o,o.map(e=>xf(e,Tsc(b,k))))},
+ async mirror(){const o=await getSel();const a=await pt('จุดแรกของเส้นสะท้อน');preview=q=>D(a,q)<1e-9?[]:[...o.map(e=>xf(e,Tmir(a,q))),{t:'line',a,b:q}];
+  const b=await pt('จุดที่สองของเส้นสะท้อน',{base:a});preview=null;const r=await ask('point','ลบวัตถุต้นฉบับ? [Y ใช่ / N ไม่] <N>',{kws:['y','n']});
+  const n=o.map(e=>xf(e,Tmir(a,b)));pushU();if(r.kw==='y')replace(o,n);else{ents.push(...n);sel=new Set(n)}},
+ async erase(){const o=await getSel('เลือกวัตถุที่จะลบ');pushU();const s=new Set(o);ents=ents.filter(e=>!s.has(e));sel.clear();log('ลบ '+o.length+' วัตถุ')},
+ async explode(){const o=await getSel('เลือกวัตถุที่จะแยก');const P=o.filter(e=>e.t==='poly'||e.t==='dim'||e.t==='leader'||e.t==='insert');if(!P.length){log('แยกได้เฉพาะเส้นต่อเนื่อง เส้นบอกขนาด เส้นชี้ และบล็อก');return}
+  pushU();const s=new Set(P),add=P.flatMap(e=>{const b={col:e.col,layer:e.layer,lt:e.lt||'BYLAYER'};if(e.t==='insert')return kids(e).map(k=>clone(k));if(e.t==='poly')return segs(e).map(([a,q])=>({t:'line',a,b:q,...b}));const G=geom(e);
+   return[...G.L.map(([a,q])=>({t:'line',a,b:q,...b})),...G.C.map(k=>({t:'arc',c:k.c,r:k.r,s:k.s,e:k.e,...b})),...G.A.map(t=>({t:'poly',pts:t,closed:true,...b})),...G.T.map(it=>({t:'text',p:it.p,h:it.h,s:it.s,rot:it.rot,...b}))]});
+  ents=ents.filter(e=>!s.has(e)).concat(add);sel.clear();log('แยกเป็น '+add.length+' วัตถุ')},
+ async offset(){const r=await ask('num','ระยะออฟเซ็ต <'+st.off+'>');if(r.num>0)st.off=r.num;const d=st.off;sel.clear();
+  for(;;){preview=null;const p=await ask('pick','เลือกวัตถุที่จะออฟเซ็ต (Enter จบ)');if(p.enter)break;const e=p.ent;sel=new Set([e]);
+   if(special(e)){log('ออฟเซ็ตวัตถุชนิดนี้ไม่ได้');sel.clear();continue}
+   preview=q=>{const n=offsetEnt(e,d,q);return n?[n]:[]};const s=await ask('point','คลิกด้านที่จะออฟเซ็ต');sel.clear();if(s.enter)break;
+   const n=offsetEnt(e,d,s.pt);if(!n){log('ออฟเซ็ตด้านนี้ไม่ได้ (รัศมีติดลบ)');continue}pushU();ents.push(n);req()}},
+ async trim(){log('โหมดด่วน: ทุกวัตถุทำหน้าที่เป็นเส้นตัด');
+  for(;;){const r=await ask('pick','เลือกส่วนที่จะตัดทิ้ง [U ย้อน] (Enter จบ)',{kws:['u']});if(r.enter)break;
+   if(r.kw==='u'){if(undoS.length){redoS.push(snap());load(undoS.pop());req()}continue}
+   const e=r.ent;if(special(e)){log('ตัดวัตถุชนิดนี้ไม่ได้ (ข้อความ เส้นบอกขนาด แฮตช์ หรือบล็อก)');continue}const res=trimAt(e,r.pt);
+   if(res===null){log('ตัดไม่ได้ — วงกลมหรือรูปปิดต้องมีจุดตัดอย่างน้อย 2 จุด');continue}if(!res.length)log('ไม่มีเส้นตัด — ลบวัตถุทั้งชิ้น');
+   pushU();ents.splice(ents.indexOf(e),1,...res);sel.clear();req()}},
+ async extend(){for(;;){const r=await ask('pick','เลือกปลายด้านที่จะยืด [U ย้อน] (Enter จบ)',{kws:['u']});if(r.enter)break;
+   if(r.kw==='u'){if(undoS.length){redoS.push(snap());load(undoS.pop());req()}continue}
+   const n=extendAt(r.ent,r.pt);if(!n){log('ไม่มีขอบเขตให้ยืดไปถึง');continue}pushU();replace([r.ent],[n]);sel.clear();req()}},
+ async fillet(){for(;;){const r=need(await ask('pick','เลือกเส้นแรก [R รัศมี <'+st.fr+'>]',{kws:['r']}));
+   if(r.kw==='r'){const q=need(await ask('num','รัศมีฟิลเล็ต <'+st.fr+'>'));if(q.num>=0)st.fr=q.num;continue}
+   sel=new Set([r.ent]);req();const b=need(await ask('pick','เลือกเส้นที่สอง'));sel.clear();corner(r,b,'f');return}},
+ async chamfer(){for(;;){const r=need(await ask('pick','เลือกเส้นแรก [D ระยะ <'+st.c1+', '+st.c2+'>]',{kws:['d']}));
+   if(r.kw==='d'){const a=need(await ask('num','ระยะลบมุมด้านแรก <'+st.c1+'>'));if(a.num>=0)st.c1=a.num;const b=await ask('num','ระยะลบมุมด้านที่สอง <'+st.c1+'>');st.c2=b.num>=0?b.num:st.c1;continue}
+   sel=new Set([r.ent]);req();const b=need(await ask('pick','เลือกเส้นที่สอง'));sel.clear();corner(r,b,'c');return}},
+ async break(){const r=need(await ask('pick','เลือกวัตถุ (จุดที่คลิกคือจุดแรก)'));const e=r.ent;if(special(e)){log('แบ่งวัตถุชนิดนี้ไม่ได้');return}
+  sel=new Set([e]);req();let p1=r.pt;const q=await ask('point','ระบุจุดที่สอง [F เลือกจุดแรกใหม่ / @ แบ่งตรงจุดเดียว]',{base:p1,kws:['f','@']});
+  let p2;if(q.enter)p2=p1;else if(q.kw==='@')p2=p1;else if(q.kw==='f'){p1=await pt('ระบุจุดแรก');p2=await pt('ระบุจุดที่สอง',{base:p1})}else p2=q.pt;
+  const R=rng(e),cl=t=>R.per?t:Math.max(R.lo,Math.min(R.hi,t));let ta=cl(par(e,p1)),tb=cl(par(e,p2));if(e.t==='arc'){const w=sweep(e);if(ta>w)ta=ta-w<360-ta?w:0;if(tb>w)tb=tb-w<360-tb?w:0}
+  let res;if(!R.per&&ta>tb)[ta,tb]=[tb,ta];
+  if(Math.abs(ta-tb)<1e-9){if(R.per){log('วงกลมหรือรูปปิดต้องระบุสองจุดที่ต่างกัน');return}res=[piece(e,R.lo,ta),piece(e,ta,R.hi)].filter((x,i)=>i?ta<R.hi-1e-9:ta>R.lo+1e-9)}
+  else res=cutOut(e,ta,tb);if(!res)return;pushU();ents.splice(ents.indexOf(e),1,...res);sel.clear()},
+ async stretch(){log('ลากกรอบแบบ crossing: จุดยอดที่อยู่ในกรอบจะถูกยืด ส่วนที่อยู่นอกกรอบอยู่กับที่');
+  const a=await pt('มุมแรกของกรอบ');preview=q=>[{t:'poly',closed:true,pts:[a,{x:q.x,y:a.y},q,{x:a.x,y:q.y}]}];const b=await pt('มุมตรงข้าม',{base:a});
+  const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y),inn=p=>p.x>=x0&&p.x<=x1&&p.y>=y0&&p.y<=y1;
+  const tg=winSel(a,b,true);if(!tg.length){log('ไม่มีวัตถุในกรอบ');return}sel=new Set(tg);preview=null;
+  const bp=await pt('ระบุจุดฐาน');preview=q=>tg.map(e=>stretchEnt(e,inn,q.x-bp.x,q.y-bp.y));const d=await pt('ระบุจุดปลายทาง',{base:bp});
+  pushU();replace(tg,tg.map(e=>stretchEnt(e,inn,d.x-bp.x,d.y-bp.y)));sel.clear()},
+ async grip(){const g=gripT;gripT=null;if(!g)return;const{e,id,p}=g;preview=q=>[gripEdit(e,id,q,p)];
+  const q=await pt('ระบุตำแหน่งใหม่ของกริป',{base:p});pushU();replace([e],[gripEdit(e,id,q,p)])},
+ async pdf(){const r=await ask('point','ขนาดกระดาษ [A4 / A3] <A4>',{kws:['a4','a3']});await exp(r.kw==='a3'?'pdf3':'pdf4')},
+ async mtext(){const p=await pt('ระบุจุดมุมซ้ายบนของข้อความ');const r=await mtDialog('',st.th);if(!r)return;st.th=r.h;pushU();ents.push(mk({t:'text',p:{x:p.x,y:p.y-r.h},h:r.h,s:r.s,rot:0}))},
+ async dimlinear(){await dimLA('lin')},async dimaligned(){await dimLA('ali')},async dimradius(){await dimRD('rad')},async dimdiameter(){await dimRD('dia')},
+ async dimangular(){const[a1,b1]=await pickSeg('เลือกเส้นแรกของมุม');const[a2,b2]=await pickSeg('เลือกเส้นที่สองของมุม');if(!lineInt(a1,b1,a2,b2)){log('เส้นทั้งสองขนานกัน วัดมุมไม่ได้');return}
+  const D0=q=>({t:'dim',k:'ang',a1,b1,a2,b2,q,txt:''});preview=q=>[D0(q)];const q=await pt('ตำแหน่งเส้นโค้งบอกมุม');const d=D0(q);if(!dimG(d).C.length){log('วางตำแหน่งไม่ได้');return}pushU();ents.push(mk(d));log('มุม = '+fmtA(dimG(d).v)+'°')},
+ async leader(){const P=[await pt('ระบุจุดหัวลูกศร')];
+  for(;;){preview=c=>[{t:'leader',pts:[...P,c],s:''}];const r=await ask('point','ระบุจุดถัดไป (Enter เพื่อพิมพ์ข้อความ)',{base:P[P.length-1]});if(r.enter)break;P.push(r.pt)}
+  if(P.length<2)return;preview=null;const t=await ask('text','ข้อความคำอธิบาย (Enter = ไม่มี)');pushU();ents.push(mk({t:'leader',pts:P,s:t.enter?'':t.text.trim()}))},
+ async linetype(){const m={b:'BYLAYER',c:'CONTINUOUS',d:'DASHED',h:'HIDDEN',ce:'CENTER',p:'PHANTOM',do:'DOT',dd:'DASHDOT'};
+  const r=need(await ask('point','ชนิดเส้น [B ตามเลเยอร์ / C ต่อเนื่อง / D ประ / H ซ่อน / CE ศูนย์กลาง / P แฟนทอม / DO จุด / DD ประจุด]',{kws:Object.keys(m)}));if(!r.kw)return;setLt(m[r.kw])},
+ async ltscale(){const r=need(await ask('num','สเกลชนิดเส้น <'+st.lts+'>'));if(r.num>0){st.lts=r.num;log('สเกลชนิดเส้น = '+st.lts);lastProps=''}},
+ async hatch(){const pm={so:'SOLID','31':'ANSI31','37':'ANSI37',n:'NET',l:'LINE'};let made=0;
+  for(;;){const r=await ask('point',`คลิกจุดภายในพื้นที่ [P ลาย <${HPN[st.hp]}> / S สเกล <${st.hs}> / A มุม <${st.ha}> / O เลือกวัตถุ] (Enter จบ)`,{kws:['p','s','a','o']});
+   if(r.enter)break;
+   if(r.kw==='p'){const q=need(await ask('point','ลาย [SO ทึบ / 31 เส้นเอียง / 37 ตาข่ายทแยง / N ตาข่ายตั้งฉาก / L เส้นขนาน]',{kws:Object.keys(pm)}));if(q.kw)st.hp=pm[q.kw];continue}
+   if(r.kw==='s'){const q=need(await ask('num','สเกลลาย <'+st.hs+'>'));if(q.num>0)st.hs=q.num;continue}
+   if(r.kw==='a'){const q=need(await ask('num','มุมลาย <'+st.ha+'>'));st.ha=q.num;continue}
+   let loops;
+   if(r.kw==='o'){sel.clear();const o=await getSel('เลือกวงกลมหรือรูปปิด');loops=o.map(tess).filter((x,i)=>x&&(o[i].t==='circle'||o[i].closed));sel.clear();if(!loops.length){log('ต้องเลือกวงกลมหรือเส้นต่อเนื่องที่ปิดรูป');continue}}
+   else{loops=findRegion(r.pt);if(!loops){log('ไม่พบขอบเขตปิดรอบจุดนี้ — ตรวจว่าเส้นขอบต่อกันสนิท');continue}}
+   pushU();ents.push(mk({t:'hatch',loops,pat:st.hp,sc:st.hs,ang:st.ha}));made++;log('สร้างแฮตช์ '+HPN[st.hp]+(loops.length>1?' (มีเกาะ '+(loops.length-1)+')':''));req()}
+  if(!made)log('ไม่ได้สร้างแฮตช์')},
+ async block(){const t=await ask('text','ชื่อบล็อก');if(t.enter||!t.text.trim())throw'end';const name=t.text.trim();
+  if(blocks[name]){const r=await ask('point','มีบล็อก "'+name+'" แล้ว — แทนที่? [Y ใช่ / N ไม่] <N>',{kws:['y','n']});if(r.kw!=='y')return}
+  const b=await pt('ระบุจุดฐานของบล็อก');const o=await getSel('เลือกวัตถุที่จะรวมเป็นบล็อก');if(o.some(e=>e.t==='insert'&&(e.name===name||uses(e.name,name)))){log('บล็อกจะซ้อนตัวเองไม่ได้');return}
+  pushU();blocks[name]={base:b,ents:o.map(e=>clone(e))};const s=new Set(o);ents=ents.filter(e=>!s.has(e));ents.push(mk({t:'insert',name,p:b,sx:1,sy:1,rot:0}));sel.clear();bustIns();log('สร้างบล็อก "'+name+'" จาก '+o.length+' วัตถุ และแทนที่ด้วยบล็อกแล้ว')},
+ async insert(){const names=Object.keys(blocks).filter(n=>n[0]!=='*');if(!names.length){log('ยังไม่มีบล็อก — สร้างด้วยคำสั่ง BLOCK หรือเปิด DXF ที่มีบล็อก');return}
+  log('บล็อกที่มี: '+names.join(', '));const df=blocks[st.lastBlk]?st.lastBlk:names[0];const t=await ask('text','ชื่อบล็อก <'+df+'>');const name=t.enter||!t.text.trim()?df:t.text.trim();
+  if(!blocks[name]){log('ไม่พบบล็อก "'+name+'"');return}st.lastBlk=name;const I=(q,k=1,r=0)=>({t:'insert',name,p:q,sx:k,sy:k,rot:r,layer:curLayer,col:curCol});
+  preview=q=>[I(q)];const p=await pt('ระบุจุดวางบล็อก');preview=null;const s=await ask('num','สเกล <1>');const k=s.num>0?s.num:1;
+  preview=q=>[I(p,k,deg(Math.atan2(q.y-p.y,q.x-p.x)))];const r=await ask('num','มุมหมุน <0>',{base:p,allowPt:true});const rot=r.pt?deg(Math.atan2(r.pt.y-p.y,r.pt.x-p.x)):(r.num||0);
+  pushU();ents.push(mk(I(p,k,rot)))},
+ async plot(){let area=null;for(;;){const r=await plotDialog(area);if(!r)return;
+  if(r.pick){const a=await pt('มุมแรกของพื้นที่พิมพ์');preview=q=>[{t:'poly',closed:true,pts:[a,{x:q.x,y:a.y},q,{x:a.x,y:q.y}]}];const b=await pt('มุมตรงข้าม',{base:a});preview=null;area=[Math.min(a.x,b.x),Math.min(a.y,b.y),Math.max(a.x,b.x),Math.max(a.y,b.y)];continue}
+  const res=await toPDF(r);if(!res)return;if(await saveFile(fname.replace(/\.[^.]*$/,'')+'.pdf',res.blob,'application/pdf'))log('ส่งออก PDF '+res.paper+' มาตราส่วน '+res.scale);return}},
+ async dist(){const a=await pt('ระบุจุดแรก');preview=q=>[{t:'line',a,b:q}];const b=await pt('ระบุจุดที่สอง',{base:a});
+  log('ระยะ = '+D(a,b).toFixed(4)+',  มุม = '+nrm(deg(Math.atan2(b.y-a.y,b.x-a.x))).toFixed(2)+'°,  ΔX = '+(b.x-a.x).toFixed(4)+',  ΔY = '+(b.y-a.y).toFixed(4))},
+ async id(){const p=await pt('ระบุจุด');log('X = '+f4(p.x)+'   Y = '+f4(p.y)+'   Z = 0.0000')},
+ async zoom(){const r=await ask('num','[E ทั้งหมด / W หน้าต่าง] หรือตัวคูณ',{kws:['e','a','w']});if(r.enter)return;
+  if(r.kw==='w'){const a=await pt('มุมแรก');preview=q=>[{t:'poly',closed:true,pts:[a,{x:q.x,y:a.y},q,{x:a.x,y:q.y}]}];const b=await pt('มุมตรงข้าม',{base:a});fit([Math.min(a.x,b.x),Math.min(a.y,b.y),Math.max(a.x,b.x),Math.max(a.y,b.y)])}
+  else if(r.kw)zoomExt();else if(r.num>0)zoomAt(r.num)},
+ async pan(){panMode=!panMode;log(panMode?'โหมดเลื่อนมุมมอง — ลากเพื่อเลื่อน, Esc เพื่อออก':'ออกจากโหมดเลื่อนมุมมอง')},
+ async undo(){if(!undoS.length){log('ไม่มีอะไรให้เลิกทำ');return}redoS.push(snap());load(undoS.pop());log('เลิกทำแล้ว')},
+ async redo(){if(!redoS.length){log('ไม่มีอะไรให้ทำซ้ำ');return}undoS.push(snap());load(redoS.pop());log('ทำซ้ำแล้ว')},
+ async grid(){tog('grid')},async ortho(){tog('ortho')},async osnap(){tog('osnap')},
+ async snap(){if(queue.length&&isNum(queue[0])&&+queue[0]>0){st.step=+queue.shift();st.snap=true;log('ระยะสแนปกริด = '+st.step);syncT();req()}else tog('snap')},
+ async color(){const r=need(await ask('num','สี 1 แดง, 2 เหลือง, 3 เขียว, 4 ฟ้า, 5 น้ำเงิน, 6 ม่วง, 7 ขาว, 8–9 เทา, 256 ตามเลเยอร์'));setCol(Math.round(r.num))},
+ async layer(){const r=await ask('text','ชื่อเลเยอร์ที่จะใช้ (สร้างใหม่ถ้ายังไม่มี)');if(r.enter)return;const n=r.text.trim();if(!layers.some(l=>l.name===n))layers.push({name:n,col:7,on:true,lock:false});curLayer=n;renderLayers();log('เลเยอร์ปัจจุบัน: '+n)},
+ async new(){if(ents.length&&dirty){const r=await ask('point','ล้างภาพวาดปัจจุบัน? [Y ใช่ / N ไม่] <N>',{kws:['y','n']});if(r.kw!=='y')return}
+  pushU();ents=[];blocks={};sel.clear();layers=[{name:'0',col:7,on:true,lock:false,lt:'CONTINUOUS'}];curLayer='0';curLt='BYLAYER';fname='Drawing1.dxf';dirty=false;title();renderLayers();view={x:0,y:0,s:12};log('เริ่มภาพวาดใหม่')},
+ async open(){$('#file').click()},async save(){await saveDXF()},
+ async all(){ents.filter(edit).forEach(e=>sel.add(e));log('เลือก '+sel.size+' วัตถุ')},
+ async help(){log(['คำสั่งวาด: LINE (L), PLINE (PL), CIRCLE (C), ARC (A), RECT (REC), POLYGON (POL), TEXT (T)',
+  'คำสั่งแก้ไข: MOVE (M), COPY (CO), ROTATE (RO), SCALE (SC), MIRROR (MI), OFFSET (O), EXPLODE (X), ERASE (E)',
+  'TRIM (TR), EXTEND (EX), FILLET (F) [R รัศมี], CHAMFER (CHA) [D ระยะ], BREAK (BR), STRETCH (S) · เลือกวัตถุแล้วลากจุดสีฟ้า (กริป) เพื่อแก้รูป',
+  'บอกขนาด: DIMLINEAR (DLI), DIMALIGNED (DAL), DIMRADIUS (DRA), DIMDIAMETER (DDI), DIMANGULAR (DAN), LEADER (LE) · MTEXT (MT) ข้อความหลายบรรทัด · ดับเบิลคลิกข้อความ/เส้นบอกขนาดเพื่อแก้',
+  'ชนิดเส้น: LINETYPE (LT), LTSCALE (LTS) · แฮตช์: HATCH (H) [P ลาย / S สเกล / A มุม / O เลือกวัตถุ] · บล็อก: BLOCK (B), INSERT (I) · พิมพ์: PLOT (Ctrl+P)',
+  'อื่น ๆ: DIST (DI), ID, ZOOM (Z) E/W, PAN (P), UNDO (U), REDO, COLOR, LAYER (LA), GRID, SNAP [ระยะ], ORTHO, OSNAP, ALL, NEW, OPEN, SAVE, PDF',
+  'การป้อนจุด: x,y = พิกัดจริง · @dx,dy = จากจุดก่อนหน้า · @ระยะ<มุม = เชิงขั้ว · ตัวเลขเดียว = ระยะตามทิศเมาส์',
+  'Enter/Space = ตกลงหรือทำคำสั่งล่าสุดซ้ำ · Esc = ยกเลิก · คลิกขวา = เมนู · ล้อเมาส์ = ซูม · ปุ่มกลาง/Alt+ลาก = เลื่อนมุมมอง'].join('\n'));$('#cl').classList.add('big')}};
+const ALIAS={l:'line',pl:'pline',polyline:'pline',c:'circle',a:'arc',rec:'rect',rectang:'rect',rectangle:'rect',pol:'polygon',t:'text',dt:'text',m:'move',co:'copy',cp:'copy',ro:'rotate',sc:'scale',mi:'mirror',o:'offset',x:'explode',e:'erase',del:'erase',di:'dist',h:'hatch',bh:'hatch',b:'block',i:'insert',ddinsert:'insert',print:'plot',dli:'dimlinear',dim:'dimlinear',dal:'dimaligned',dra:'dimradius',ddi:'dimdiameter',dan:'dimangular',le:'leader',qleader:'leader',mt:'mtext',lt:'linetype',lts:'ltscale',tr:'trim',ex:'extend',f:'fillet',cha:'chamfer',br:'break',s:'stretch',z:'zoom',p:'pan',u:'undo',col:'color',la:'layer','?':'help',qsave:'save',saveas:'save'};
+async function pickSeg(msg){const r=need(await ask('pick',msg));const e=r.ent;if(e.t==='line')return[e.a,e.b];if(e.t==='poly'){let b=null,bd=Infinity;for(const q of segs(e)){const d=segD(r.pt,q[0],q[1]);if(d<bd){bd=d;b=q}}return b}
+ if(e.t==='arc')return[pA(e.c,e.r,e.s),pA(e.c,e.r,e.e)];log('ต้องเลือกเส้นตรง เส้นต่อเนื่อง หรือส่วนโค้ง');throw'end'}
+async function dimLA(k){let p1,p2;const r=await ask('point','จุดต้นเส้นช่วยแรก (Enter = เลือกเส้น)');
+ if(r.enter)[p1,p2]=await pickSeg('เลือกเส้นที่จะบอกขนาด');else{p1=r.pt;p2=await pt('จุดต้นเส้นช่วยที่สอง',{base:p1})}
+ let force=null;const mkD=q=>{let rot=0;if(k==='lin'){if(force!=null)rot=force;else{const x0=Math.min(p1.x,p2.x),x1=Math.max(p1.x,p2.x),y0=Math.min(p1.y,p2.y),y1=Math.max(p1.y,p2.y);
+   rot=(q.x>x0&&q.x<x1)?0:(q.y>y0&&q.y<y1)?90:(Math.abs(q.y-(y0+y1)/2)/(y1-y0+1e-9)>Math.abs(q.x-(x0+x1)/2)/(x1-x0+1e-9)?0:90)}}return{t:'dim',k,p1,p2,pos:q,rot,txt:''}};
+ for(;;){preview=q=>[mkD(q)];const r2=need(await ask('point',k==='lin'?'ตำแหน่งเส้นบอกขนาด [H แนวนอน / V แนวตั้ง / R หมุน]':'ตำแหน่งเส้นบอกขนาด',{kws:k==='lin'?['h','v','r']:[]}));
+  if(r2.kw==='h'){force=0;continue}if(r2.kw==='v'){force=90;continue}if(r2.kw==='r'){const a=need(await ask('num','มุมของเส้นบอกขนาด'));force=a.num;continue}
+  const d=mkD(r2.pt);pushU();ents.push(mk(d));log('ค่าที่วัดได้ = '+fx(dimG(d).v));return}}
+async function dimRD(k){const r=need(await ask('pick','เลือกวงกลมหรือส่วนโค้ง'));const e=r.ent;if(e.t!=='circle'&&e.t!=='arc'){log('ต้องเลือกวงกลมหรือส่วนโค้ง');return}
+ const D0=q=>({t:'dim',k,c:e.c,r:e.r,q,txt:''});preview=q=>[D0(q)];const q=await pt('ตำแหน่งข้อความบอกขนาด');const d=D0(q);pushU();ents.push(mk(d));log('ค่าที่วัดได้ = '+fx(dimG(d).v))}
+function setLt(v){if(sel.size){pushU();const o=[...sel];replace(o,o.map(e=>clone(e,{lt:v})))}else curLt=v;log('ชนิดเส้น: '+LTN[v]);lastProps='';save();req()}
+async function xfCmd(kind){const o=await getSel();const b=await pt('ระบุจุดฐาน');
+ preview=q=>[...o.map(e=>xf(e,Tmv(q.x-b.x,q.y-b.y))),{t:'line',a:b,b:q}];
+ if(kind==='move'){const d=await pt('ระบุจุดปลายทาง',{base:b});pushU();replace(o,o.map(e=>xf(e,Tmv(d.x-b.x,d.y-b.y))));return}
+ let n=0;for(;;){const r=await ask('point','ระบุจุดปลายทาง (Enter จบ)',{base:b});if(r.enter)break;if(!n)pushU();ents.push(...o.map(e=>xf(e,Tmv(r.pt.x-b.x,r.pt.y-b.y))));n++;req()}}
+function tog(k){st[k]=!st[k];log({grid:'กริด',snap:'สแนปกริด',ortho:'ออร์โธ',osnap:'จุดสแนปวัตถุ'}[k]+(st[k]?' เปิด':' ปิด'));syncT();save();updCursor();req()}
+function syncT(){document.querySelectorAll('.sb[data-k]').forEach(b=>{b.classList.toggle('on',!!st[b.dataset.k]);b.setAttribute('aria-pressed',!!st[b.dataset.k])})}
+function setCol(c){if(!COLS[c]&&c!==256){log('สีต้องเป็น 1–9 หรือ 256 (ตามเลเยอร์)');return}if(sel.size){pushU();const o=[...sel];replace(o,o.map(e=>clone(e,{col:c})))}else curCol=c;lastProps='';save();req()}
+
+/* ---------- layers panel ---------- */
+const colOpts=(v,by)=>(by?`<option value="256"${v===256?' selected':''}>ตามเลเยอร์</option>`:'')+Object.entries(COLS).map(([k,c])=>`<option value="${k}"${+k===v?' selected':''}>${k} · ${c[0]}</option>`).join('');
+function renderLayers(){const cnt={};ents.forEach(e=>cnt[e.layer||'0']=(cnt[e.layer||'0']||0)+1);
+ $('#llist').innerHTML=layers.map((l,i)=>`<div class="lrow${l.name===curLayer?' cur':''}" data-i="${i}" title="คลิกเพื่อใช้เป็นเลเยอร์ปัจจุบัน · ดับเบิลคลิกเพื่อเปลี่ยนชื่อ">
+  <button data-a="on" class="${l.on?'on':''}" aria-label="${l.on?'ซ่อน':'แสดง'}เลเยอร์ ${esc(l.name)}" title="${l.on?'เปิดอยู่':'ปิดอยู่'}"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"${l.on?' fill="currentColor"':''}/></svg></button>
+  <button data-a="lock" class="${l.lock?'lk':''}" aria-label="${l.lock?'ปลดล็อก':'ล็อก'}เลเยอร์ ${esc(l.name)}" title="${l.lock?'ล็อกอยู่':'ไม่ล็อก'}"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="${l.lock?'M8 11V7a4 4 0 0 1 8 0v4':'M8 11V7a4 4 0 0 1 7.5-2'}"/></svg></button>
+  <button data-a="col" aria-label="เปลี่ยนสีเลเยอร์ ${esc(l.name)}" title="สี ${l.col}"><span class="sw" style="background:${hexOf(l.col)}"></span></button>
+  <span class="nm">${l.name===curLayer?'✓ ':''}${esc(l.name)} <span style="color:var(--mut)">(${cnt[l.name]||0})</span></span>
+  <button data-a="lt" class="ltb" aria-label="ชนิดเส้นของเลเยอร์ ${esc(l.name)}: ${LTN[l.lt||'CONTINUOUS']}" title="ชนิดเส้น: ${LTN[l.lt||'CONTINUOUS']} (คลิกเพื่อเปลี่ยน)">${LTN[l.lt||'CONTINUOUS'].replace('เส้น','')}</button>
+  <button data-a="cur" aria-label="ใช้เลเยอร์ ${esc(l.name)}" title="ตั้งเป็นปัจจุบัน">◉</button></div>`).join('')}
+$('#llist').addEventListener('click',e=>{const r=e.target.closest('.lrow');if(!r)return;const l=layers[+r.dataset.i],a=e.target.closest('button')?.dataset.a;
+ if(a==='on'){l.on=!l.on;if(!l.on)[...sel].forEach(x=>{if(!vis(x))sel.delete(x)})}else if(a==='lock')l.lock=!l.lock;else if(a==='col'){const ks=Object.keys(COLS).map(Number);l.col=ks[(ks.indexOf(l.col)+1)%ks.length]}else if(a==='lt'){const ks=Object.keys(LT);l.lt=ks[(ks.indexOf(l.lt||'CONTINUOUS')+1)%ks.length]}else{if(curLayer===l.name)return;curLayer=l.name}
+ renderLayers();lastProps='';save();req()});
+$('#llist').addEventListener('dblclick',e=>{const r=e.target.closest('.lrow');if(!r||e.target.closest('button'))return;const l=layers[+r.dataset.i];if(l.name==='0'){log('เปลี่ยนชื่อเลเยอร์ 0 ไม่ได้');return}
+ const sp=r.querySelector('.nm'),inp=document.createElement('input');inp.value=l.name;inp.style.cssText='width:100%;height:24px;background:#1b2027;border:1px solid var(--acc);border-radius:3px;padding:0 4px';sp.replaceWith(inp);inp.focus();inp.select();
+ const fin=ok=>{const n=inp.value.trim();if(ok&&n&&n!==l.name){if(layers.some(x=>x.name===n))log('มีเลเยอร์ชื่อนี้แล้ว');else{ents=ents.map(x=>(x.layer||'0')===l.name?clone(x,{layer:n}):x);sel.clear();if(curLayer===l.name)curLayer=n;l.name=n;save()}}renderLayers();req()};
+ inp.addEventListener('keydown',k=>{k.stopPropagation();if(k.key==='Enter')inp.blur();if(k.key==='Escape'){inp.onblur=null;fin(false)}});inp.onblur=()=>fin(true)});
+$('#lAdd').onclick=()=>{let i=1;while(layers.some(l=>l.name==='เลเยอร์'+i))i++;const n='เลเยอร์'+i;layers.push({name:n,col:[1,3,4,5,6,2][(i-1)%6],on:true,lock:false,lt:'CONTINUOUS'});curLayer=n;renderLayers();save();log('สร้าง '+n+' และตั้งเป็นปัจจุบัน — ดับเบิลคลิกชื่อเพื่อเปลี่ยน')};
+$('#lDel').onclick=()=>{const n=curLayer;if(n==='0'){log('ลบเลเยอร์ 0 ไม่ได้');return}if(ents.some(e=>(e.layer||'0')===n)){log('ลบ "'+n+'" ไม่ได้ เพราะยังมีวัตถุอยู่ในเลเยอร์นี้');return}layers=layers.filter(l=>l.name!==n);curLayer='0';renderLayers();save();log('ลบเลเยอร์ '+n)};
+$('#lMv').onclick=()=>{if(!sel.size){log('เลือกวัตถุก่อน แล้วกดอีกครั้ง');return}pushU();const o=[...sel];replace(o,o.map(e=>clone(e,{layer:curLayer})));renderLayers();lastProps='';save();req();log('ย้าย '+o.length+' วัตถุไปเลเยอร์ '+curLayer)};
+
+/* ---------- properties panel ---------- */
+const ids=new WeakMap();let nid=1,lastProps='';const idOf=e=>{if(!ids.has(e))ids.set(e,nid++);return ids.get(e)};
+const TN={line:'เส้นตรง',poly:'เส้นต่อเนื่อง',circle:'วงกลม',arc:'ส่วนโค้ง',text:'ข้อความ',dim:'เส้นบอกขนาด',leader:'เส้นชี้',hatch:'แฮตช์',insert:'บล็อก'},DK={lin:'เชิงเส้น',ali:'แนวเอียง',rad:'รัศมี',dia:'เส้นผ่านศูนย์กลาง',ang:'มุม'};
+function props(){const P=$('#props');if(P.contains(document.activeElement))return;
+ const o=[...sel],key=o.map(idOf).join(',')+'|'+curCol+'|'+curLayer+'|'+layers.map(l=>l.name).join()+'|'+ents.length+'|'+curLt+'|'+[st.lts,st.dt,st.da,st.dp].join()+'|'+(o.length?'':ents.map(idOf).join());if(key===lastProps)return;lastProps=key;renderLayers();
+ const row=(l,f,v,ro)=>`<div class="pr2"><label for="p_${f}">${l}</label><input id="p_${f}" data-f="${f}" value="${esc(v)}"${ro?' readonly':''}></div>`;
+ const lay=v=>`<select id="p_layer" data-f="layer">${layers.map(l=>`<option${l.name===v?' selected':''}>${esc(l.name)}</option>`).join('')}${v==null?'<option selected value="">*ต่างกัน*</option>':''}</select>`;
+ const same=f=>o.every(e=>(f(e))===f(o[0]))?f(o[0]):null;
+ const ltS=v=>`<div class="pr2"><label for="p_lt">ชนิดเส้น</label><select id="p_lt" data-f="lt">${['BYLAYER',...Object.keys(LT)].map(k=>`<option value="${k}"${k===v?' selected':''}>${LTN[k]}</option>`).join('')}${v==null?'<option selected value="">*ต่างกัน*</option>':''}</select></div>`;
+ const ta=(l,f,v)=>`<div class="pr2"><label for="p_${f}">${l}</label><textarea id="p_${f}" data-f="${f}">${esc(v)}</textarea></div>`;
+ let h;
+ if(!o.length)h=`<div class="psel">ไม่มีการเลือก — ค่าด้านล่างใช้กับวัตถุใหม่</div><div class="pg"><h4>ทั่วไป</h4>
+  <div class="pr2"><label for="p_col">สี</label><select id="p_col" data-f="col">${colOpts(curCol,1)}</select></div><div class="pr2"><label for="p_layer">เลเยอร์</label>${lay(curLayer)}</div>${ltS(curLt)}
+  ${row('ความสูงข้อความ','th',st.th)}${row('ระยะออฟเซ็ต','off',st.off)}${row('ระยะกริด','step',st.step)}${row('สเกลชนิดเส้น','lts',st.lts)}</div>
+  <div class="pg"><h4>รูปแบบบอกขนาด</h4>${row('ความสูงตัวเลข','dt',st.dt)}${row('ขนาดหัวลูกศร','da',st.da)}${row('ทศนิยม','dp',st.dp)}</div>
+  <div class="pg"><h4>ภาพวาด</h4>${row('จำนวนวัตถุ','n',ents.length,1)}${row('จำนวนเลเยอร์','nl',layers.length,1)}</div>`;
+ else{const c=same(e=>e.col==null?256:e.col),L=same(e=>e.layer||'0'),e=o[0];
+  h=`<div class="psel">${o.length===1?TN[e.t]:'เลือก '+o.length+' วัตถุ'}</div><div class="pg"><h4>ทั่วไป</h4>
+  <div class="pr2"><label for="p_col">สี</label><select id="p_col" data-f="col">${colOpts(c==null?-1:c,1)}${c==null?'<option selected value="">*ต่างกัน*</option>':''}</select></div>
+  <div class="pr2"><label for="p_layer">เลเยอร์</label>${lay(L)}</div>${ltS(same(e=>e.lt||'BYLAYER'))}</div>`;
+  if(o.length===1){h+='<div class="pg"><h4>รูปทรง</h4>';
+   if(e.t==='line')h+=row('จุดเริ่ม X','ax',f4(e.a.x))+row('จุดเริ่ม Y','ay',f4(e.a.y))+row('จุดปลาย X','bx',f4(e.b.x))+row('จุดปลาย Y','by',f4(e.b.y))+row('ความยาว','len',f4(D(e.a,e.b)))+row('มุม','ang',nrm(deg(Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x))).toFixed(2),1);
+   if(e.t==='circle')h+=row('ศูนย์กลาง X','cx',f4(e.c.x))+row('ศูนย์กลาง Y','cy',f4(e.c.y))+row('รัศมี','r',f4(e.r))+row('เส้นผ่านศก.','dia',f4(e.r*2))+row('เส้นรอบวง','circ',f4(2*Math.PI*e.r),1)+row('พื้นที่','area',f4(Math.PI*e.r*e.r),1);
+   if(e.t==='arc')h+=row('ศูนย์กลาง X','cx',f4(e.c.x))+row('ศูนย์กลาง Y','cy',f4(e.c.y))+row('รัศมี','r',f4(e.r))+row('มุมเริ่ม','s',nrm(e.s).toFixed(2))+row('มุมปลาย','e',nrm(e.e).toFixed(2))+row('ความยาวโค้ง','al',f4(rad(sweep(e))*e.r),1);
+   if(e.t==='poly')h+=row('จำนวนจุด','nv',e.pts.length,1)+`<div class="pr2"><label for="p_closed">ปิดรูป</label><select id="p_closed" data-f="closed"><option value="1"${e.closed?' selected':''}>ใช่</option><option value="0"${e.closed?'':' selected'}>ไม่</option></select></div>`+row('ความยาว','pl',f4(plen(e)),1)+(e.closed?row('พื้นที่','pa',f4(parea(e)),1):'');
+   if(e.t==='dim'){const g=dimG(e);h+=row('ชนิด','dk',DK[e.k],1)+row('ค่าที่วัดได้','dv',e.k==='ang'?fmtA(g.v)+'°':fx(g.v),1)+row('ข้อความแทน','txt',e.txt||'')+'<div class="psel" style="border:0;font-size:12px">ปล่อยว่าง = ใช้ค่าที่วัดได้ · ใส่ &lt;&gt; แทนค่าที่วัด เช่น 4x &lt;&gt;</div>'+(e.k==='lin'?row('มุมเส้นบอกขนาด','drot',(e.rot||0).toFixed(2)):'')}
+   if(e.t==='leader')h+=ta('ข้อความ','s',e.s)+row('จำนวนจุด','nv',e.pts.length,1);
+   if(e.t==='hatch')h+=`<div class="pr2"><label for="p_hp">ลาย</label><select id="p_hp" data-f="hp">${Object.keys(HP).map(k=>`<option value="${k}"${k===e.pat?' selected':''}>${HPN[k]}</option>`).join('')}</select></div>`+row('สเกลลาย','hs',e.sc||1)+row('มุมลาย','ha',e.ang||0)+row('พื้นที่','harea',f4(hatchArea(e)),1)+row('จำนวนขอบเขต','hl',e.loops.length,1);
+   if(e.t==='insert')h+=row('ชื่อบล็อก','bn',e.name,1)+row('ตำแหน่ง X','ix',f4(e.p.x))+row('ตำแหน่ง Y','iy',f4(e.p.y))+row('สเกล','isc',f4(e.sx==null?1:e.sx))+row('มุม','irot',(e.rot||0).toFixed(2));
+   if(e.t==='text')h+=ta('ข้อความ','s',e.s)+row('ความสูง','h',f4(e.h))+row('มุม','rot',(e.rot||0).toFixed(2))+row('ตำแหน่ง X','px',f4(e.p.x))+row('ตำแหน่ง Y','py',f4(e.p.y));
+   h+='</div>'}}
+ P.innerHTML=h}
+$('#props').addEventListener('change',ev=>{const t=ev.target,f=t.dataset.f;if(!f)return;const v=t.value,n=parseFloat(v),o=[...sel];
+ if(['th','off','step','lts','dt','da'].includes(f)){if(n>0){st[f]=n;bust();save();req()}lastProps='';props();return}
+ if(f==='dp'){if(n>=0&&n<=8){st.dp=Math.round(n);bust();save();req()}lastProps='';props();return}
+ if(f==='lt'){if(v!=='')setLt(v);return}
+ if(f==='col'){if(v!=='')setCol(+v);return}
+ if(f==='layer'){if(!o.length)curLayer=v;else if(v!==''){pushU();replace(o,o.map(e=>clone(e,{layer:v})))}renderLayers();lastProps='';save();req();return}
+ if(o.length!==1)return;const e=o[0];let p=null;
+ if(f==='hp'&&e.t==='hatch')p={pat:v};else if(f==='s'&&(e.t==='text'||e.t==='leader'))p={s:v};else if(f==='txt'&&e.t==='dim')p={txt:v.trim()==='<>'?'':v};else if(f==='drot'&&e.t==='dim'&&isFinite(n))p={rot:n};else if(f==='closed')p={closed:v==='1'};
+ else if(!isFinite(n)){lastProps='';props();return}
+ else if(e.t==='line'){if(f==='ax')p={a:{x:n,y:e.a.y}};if(f==='ay')p={a:{x:e.a.x,y:n}};if(f==='bx')p={b:{x:n,y:e.b.y}};if(f==='by')p={b:{x:e.b.x,y:n}};
+  if(f==='len'&&n>0){const a=Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x);p={b:{x:e.a.x+n*Math.cos(a),y:e.a.y+n*Math.sin(a)}}}}
+ else if(e.t==='circle'||e.t==='arc'){if(f==='cx')p={c:{x:n,y:e.c.y}};if(f==='cy')p={c:{x:e.c.x,y:n}};if(f==='r'&&n>0)p={r:n};if(f==='dia'&&n>0)p={r:n/2};if(f==='s')p={s:n};if(f==='e')p={e:n}}
+ else if(e.t==='text'){if(f==='h'&&n>0)p={h:n};if(f==='rot')p={rot:n};if(f==='px')p={p:{x:n,y:e.p.y}};if(f==='py')p={p:{x:e.p.x,y:n}}}
+ if(!p&&e.t==='hatch'&&isFinite(n)){if(f==='hs'&&n>0)p={sc:n};if(f==='ha')p={ang:n}}
+ if(!p&&e.t==='insert'&&isFinite(n)){if(f==='ix')p={p:{x:n,y:e.p.y}};if(f==='iy')p={p:{x:e.p.x,y:n}};if(f==='isc'&&n!==0)p={sx:n,sy:n};if(f==='irot')p={rot:n}}
+ if(p){pushU();replace([e],[clone(e,p)]);save()}lastProps='';t.blur();req()});
+
+/* ---------- DXF ---------- */
+const dxs=s=>String(s).replace(/Ø/g,'%%c').replace(/°/g,'%%d').replace(/±/g,'%%p').replace(/[^\x00-\x7f]/g,c=>'\\U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0'));
+const dec=s=>String(s).replace(/\\U\+([0-9A-Fa-f]{4})/g,(m,h)=>String.fromCharCode(parseInt(h,16))).replace(/%%[cC]/g,'Ø').replace(/%%[dD]/g,'°').replace(/%%[pP]/g,'±');
+function toDXF(){const hd=[],U=[],A=[],ent=[],mkP=a=>(c,v)=>a.push(String(c),typeof v==='number'?f6(v):String(v));
+ const wT=(P,it,lay,col)=>{P(0,'TEXT');P(8,lay);P(62,col);P(10,it.p.x);P(20,it.p.y);P(30,0);P(40,it.h);P(1,dxs(it.s));if(it.rot)P(50,nrm(it.rot))};
+ const wG=(P,G,lay,col)=>{for(const[a,b]of G.L){P(0,'LINE');P(8,lay);P(62,col);P(10,a.x);P(20,a.y);P(30,0);P(11,b.x);P(21,b.y);P(31,0)}
+  for(const k of G.C){P(0,'ARC');P(8,lay);P(62,col);P(10,k.c.x);P(20,k.c.y);P(30,0);P(40,k.r);P(50,nrm(k.s));P(51,nrm(k.e))}
+  for(const t of G.A){P(0,'SOLID');P(8,lay);P(62,col);[10,11,12,13].forEach((c,i)=>{const q=t[Math.min(i,2)];P(c,q.x);P(c+10,q.y);P(c+20,0)})}
+  for(const it of G.T)wT(P,it,lay,col)};
+ const AB=mkP(A);let nb=0,nx=0;
+ const wE=(P,e)=>{const lay=dxs(e.layer||'0'),col=e.col==null?256:e.col,h=t=>{P(0,t);P(8,lay);P(62,col);if(e.lt&&e.lt!=='BYLAYER'&&LT[e.lt])P(6,e.lt)},pt=(c,q)=>{P(c,q.x);P(c+10,q.y);P(c+20,0)};
+  if(e.t==='line'){h('LINE');pt(10,e.a);pt(11,e.b)}
+  else if(e.t==='circle'){h('CIRCLE');pt(10,e.c);P(40,e.r)}
+  else if(e.t==='arc'){h('ARC');pt(10,e.c);P(40,e.r);P(50,nrm(e.s));P(51,nrm(e.e))}
+  else if(e.t==='poly'){h('POLYLINE');P(66,1);P(10,0);P(20,0);P(30,0);P(70,e.closed?1:0);for(const p of e.pts){P(0,'VERTEX');P(8,lay);pt(10,p)}P(0,'SEQEND');P(8,lay)}
+  else if(e.t==='text')for(const it of textItems(e))wT(P,it,lay,col);
+  else if(e.t==='leader')wG(P,geom(e),lay,col);
+  else if(e.t==='insert'){h('INSERT');P(2,dxs(e.name));pt(10,e.p);P(41,e.sx==null?1:e.sx);P(42,e.sy==null?1:e.sy);P(43,1);P(50,e.rot||0)}
+  else if(e.t==='hatch'){const nm='*X'+(++nx);AB(0,'BLOCK');AB(8,'0');AB(2,nm);AB(70,1);AB(10,0);AB(20,0);AB(30,0);AB(3,nm);
+   if(e.pat==='SOLID')for(const q of trapz(e.loops)){AB(0,'SOLID');AB(8,'0');AB(62,0);q.forEach((p,i)=>{AB(10+i,p.x);AB(20+i,p.y);AB(30+i,0)})}
+   else for(const[a,b]of hatchLines(e,20000)){AB(0,'LINE');AB(8,'0');AB(62,0);AB(10,a.x);AB(20,a.y);AB(30,0);AB(11,b.x);AB(21,b.y);AB(31,0)}
+   AB(0,'ENDBLK');AB(8,'0');P(0,'INSERT');P(8,lay);P(62,col);P(2,nm);P(10,0);P(20,0);P(30,0);
+   const js=JSON.stringify({t:'hatch',loops:e.loops.map(r=>r.map(p=>[+f6(p.x),+f6(p.y)])),pat:e.pat,sc:e.sc,ang:e.ang});P(1001,'DRAFTLINE');for(let i=0;i<js.length;i+=240)P(1000,js.slice(i,i+240))}
+  else if(e.t==='dim'){const G=geom(e),nm='*D'+(++nb);AB(0,'BLOCK');AB(8,'0');AB(2,nm);AB(70,1);AB(10,0);AB(20,0);AB(30,0);AB(3,nm);wG(AB,G,'0',0);AB(0,'ENDBLK');AB(8,'0');
+   P(0,'DIMENSION');P(8,lay);P(62,col);P(2,nm);const tm=G.tm||e.q||e.pos,tx=()=>{if(e.txt)P(1,dxs(e.txt))};
+   if(e.k==='lin'||e.k==='ali'){pt(10,G.dp||e.pos);pt(11,tm);P(70,(e.k==='ali'?1:0)|32);tx();pt(13,e.p1);pt(14,e.p2);if(e.k==='lin')P(50,e.rot||0)}
+   else if(e.k==='ang'){pt(10,e.b2);pt(11,tm);P(70,2|32);tx();pt(13,e.a1);pt(14,e.b1);pt(15,e.a2);pt(16,e.q)}
+   else if(e.k==='dia'){pt(10,G.p2);pt(11,tm);P(70,3|32);tx();pt(15,G.p1);P(40,0)}
+   else{pt(10,e.c);pt(11,tm);P(70,4|32);tx();pt(15,G.p1);P(40,0)}}};
+ let P=mkP(hd);
+ P(0,'SECTION');P(2,'HEADER');P(9,'$ACADVER');P(1,'AC1009');P(9,'$CLAYER');P(8,dxs(curLayer));P(9,'$LTSCALE');P(40,st.lts);P(9,'$DIMTXT');P(40,st.dt);P(9,'$DIMASZ');P(40,st.da);P(9,'$DIMDEC');P(70,st.dp);P(9,'$MEASUREMENT');P(70,1);P(0,'ENDSEC');
+ P(0,'SECTION');P(2,'TABLES');P(0,'TABLE');P(2,'LTYPE');P(70,Object.keys(LT).length);
+ for(const[n,pat]of Object.entries(LT)){P(0,'LTYPE');P(2,n);P(70,0);P(3,LTD[n]);P(72,65);P(73,pat.length);P(40,pat.reduce((a,b)=>a+Math.abs(b),0));for(const v of pat)P(49,v)}
+ P(0,'ENDTAB');P(0,'TABLE');P(2,'LAYER');P(70,layers.length);
+ for(const l of layers){P(0,'LAYER');P(2,dxs(l.name));P(70,l.lock?4:0);P(62,l.on?l.col:-l.col);P(6,LT[l.lt]?l.lt:'CONTINUOUS')}P(0,'ENDTAB');
+ P(0,'TABLE');P(2,'APPID');P(70,1);P(0,'APPID');P(2,'DRAFTLINE');P(70,0);P(0,'ENDTAB');P(0,'ENDSEC');
+ const UB=mkP(U);for(const[n,b]of Object.entries(blocks)){UB(0,'BLOCK');UB(8,'0');UB(2,dxs(n));UB(70,n[0]==='*'?1:0);UB(10,b.base.x);UB(20,b.base.y);UB(30,0);UB(3,dxs(n));for(const e of b.ents)wE(UB,e);UB(0,'ENDBLK');UB(8,'0')}
+ const EP=mkP(ent);for(const e of ents)wE(EP,e);
+ return[...hd,'0','SECTION','2','BLOCKS',...U,...A,'0','ENDSEC','0','SECTION','2','ENTITIES',...ent,'0','ENDSEC','0','EOF'].join('\n')+'\n'}
+function bulge(a,b,bg,out){const th=4*Math.atan(bg),c=D(a,b);if(c<1e-12)return;const m=mid(a,b),nx=-(b.y-a.y)/c,ny=(b.x-a.x)/c,h=c/2/Math.tan(th/2),o={x:m.x+nx*h,y:m.y+ny*h},r=D(o,a),a0=Math.atan2(a.y-o.y,a.x-o.x),n=Math.max(4,Math.ceil(Math.abs(deg(th))/8));
+ for(let i=1;i<n;i++)out.push({x:o.x+r*Math.cos(a0+th*i/n),y:o.y+r*Math.sin(a0+th*i/n)})}
+function expand(pts,closed){const out=[];pts.forEach((p,i)=>{out.push({x:p.x,y:p.y});const q=pts[i+1]||(closed?pts[0]:null);if(p.b&&q)bulge(p,q,p.b,out)});return out}
+function fromDXF(txt){const L=txt.split(/\r?\n/),list=[];let cu=null;
+ for(let i=0;i+1<L.length;i+=2){const c=parseInt(L[i],10),v=L[i+1].trim();if(isNaN(c))continue;if(c===0){cu={t:v,g:[]};list.push(cu)}else if(cu)cu.g.push([c,v])}
+ const lay=[],out=[],skip={},hdr={},blk={};let sec='',poly=null,cb=null,tgt=out;
+ const G=(o,c,d)=>{const r=o.g.find(x=>x[0]===c);return r?r[1]:d},N=(o,c,d=0)=>{const v=parseFloat(G(o,c));return isNaN(v)?d:v},has=(o,c)=>o.g.some(x=>x[0]===c);
+ const ok=c=>COLS[c]?c:7,ltN=v=>{v=(v||'').toUpperCase();return LT[v]?v:v==='BYBLOCK'?'BYBLOCK':null};
+ const colr=o=>{const c=Math.abs(N(o,62,256));return c===256?256:c===0?0:ok(c)};
+ const clean=s=>s.replace(/\\P/g,'\n').replace(/\\[A-OQ-Za-oq-z][^;\\]*;/g,'').replace(/[{}]/g,'').replace(/\\([\\{}])/g,'$1');
+ const sk=k=>skip[k]=(skip[k]||0)+1;const skipB=n=>/^\*(D|MODEL_SPACE|PAPER_SPACE)/i.test(n);
+ const parseHatch=o=>{const g=o.g;let i=0;const nx=c=>{while(i<g.length&&g[i][0]!==c)i++;return i<g.length?g[i++][1]:null},rd=()=>g[i++];
+  const loops=[];const np=+nx(91)||0;
+  for(let k=0;k<np;k++){const fl=+nx(92);const pts=[];
+   if(fl&2){const hb=+nx(72);nx(73);const n=+nx(93),P=[];for(let j=0;j<n;j++){const x=+nx(10),y=+nx(20);let b=0;if(hb&&g[i]&&g[i][0]===42)b=+rd()[1];P.push({x,y,b})}pts.push(...expand(P,true))}
+   else{const ne=+nx(93);for(let j=0;j<ne;j++){const ty=+nx(72);
+     if(ty===1){const a={x:+nx(10),y:+nx(20)};nx(11);nx(21);pts.push(a)}
+     else if(ty===2){const c={x:+nx(10),y:+nx(20)},r=+nx(40);let s=+nx(50),e=+nx(51);const ccw=+nx(73);if(!ccw){s=-s;e=-e}let sw=ccw?nrm(e-s)||360:-(nrm(s-e)||360);const n=Math.max(4,Math.ceil(Math.abs(sw)/6));for(let q=0;q<n;q++)pts.push(pA(c,r,s+sw*q/n))}
+     else if(ty===3){const c={x:+nx(10),y:+nx(20)},mx=+nx(11),my=+nx(21),k2=+nx(40);let s=+nx(50),e=+nx(51);const ccw=+nx(73);if(!ccw){s=-s;e=-e}let sw=ccw?nrm(e-s)||360:-(nrm(s-e)||360);for(let q=0;q<36;q++){const t=rad(s+sw*q/36);pts.push({x:c.x+mx*Math.cos(t)-my*k2*Math.sin(t),y:c.y+my*Math.cos(t)+mx*k2*Math.sin(t)})}}
+     else if(ty===4){nx(94);nx(73);nx(74);const nk=+nx(95),nc=+nx(96);for(let q=0;q<nc;q++){pts.push({x:+nx(10),y:+nx(20)})}}}}
+   if(pts.length>2)loops.push(pts)}
+  const pat=(G(o,2,'ANSI31')||'').toUpperCase(),solid=N(o,70)===1||pat==='SOLID';let P2=solid?'SOLID':HP[pat]?pat:'ANSI31';if(!solid&&!HP[pat])sk('HATCH ลาย '+pat+' (แสดงเป็นเส้นเอียง)');
+  const imp=hdr.$MEASUREMENT==='0'?1/25.4:1;return loops.length?{t:'hatch',loops,pat:P2,sc:N(o,41,1)*imp,ang:N(o,52,0)}:null};
+ for(const o of list){
+  if(o.t==='SECTION'){sec=G(o,2,'');if(sec==='HEADER'){let v='';for(const[c,x]of o.g){if(c===9)v=x;else if(v){hdr[v]=x;v=''}}}continue}if(o.t==='ENDSEC'){sec='';tgt=out;continue}
+  if(sec==='TABLES'&&o.t==='LAYER'){const c=N(o,62,7);lay.push({name:dec(G(o,2,'0')),col:ok(Math.abs(c)),on:c>=0,lock:(N(o,70)&4)===4,lt:ltN(G(o,6))||'CONTINUOUS'});continue}
+  if(sec==='BLOCKS'){if(o.t==='BLOCK'){cb={name:dec(G(o,2,'')),base:{x:N(o,10),y:N(o,20)},ents:[]};tgt=cb.ents;continue}if(o.t==='ENDBLK'){if(cb&&cb.name&&!skipB(cb.name))blk[cb.name]={base:cb.base,ents:cb.ents};cb=null;tgt=out;continue}if(!cb)continue}
+  else if(sec!=='ENTITIES')continue;
+  if(sec==='ENTITIES'&&N(o,67)===1){sk('วัตถุใน Paper space');continue}
+  const col=colr(o),layer=dec(G(o,8,'0')),n0=tgt.length,p=(a,b)=>({x:N(o,a),y:N(o,b)});
+  switch(o.t){
+   case'LINE':tgt.push({t:'line',a:p(10,20),b:p(11,21),col,layer});break;
+   case'CIRCLE':tgt.push({t:'circle',c:p(10,20),r:N(o,40,1),col,layer});break;
+   case'ARC':tgt.push({t:'arc',c:p(10,20),r:N(o,40,1),s:N(o,50),e:N(o,51,360),col,layer});break;
+   case'LWPOLYLINE':{const P=[];for(const[c,v]of o.g){if(c===10)P.push({x:+v,y:0,b:0});else if(c===20&&P.length)P[P.length-1].y=+v;else if(c===42&&P.length)P[P.length-1].b=+v}
+    const cl=(N(o,70)&1)===1;if(P.length>1)tgt.push({t:'poly',pts:expand(P,cl),closed:cl,col,layer});break}
+   case'POLYLINE':poly={pts:[],closed:(N(o,70)&1)===1,col,layer,lt:ltN(G(o,6)),tgt};break;
+   case'VERTEX':if(poly)poly.pts.push({x:N(o,10),y:N(o,20),b:N(o,42)});break;
+   case'SEQEND':if(poly&&poly.pts.length>1)poly.tgt.push({t:'poly',pts:expand(poly.pts,poly.closed),closed:poly.closed,col:poly.col,layer:poly.layer,lt:poly.lt||'BYLAYER'});poly=null;break;
+   case'TEXT':case'ATTRIB':{const s=dec(G(o,1,''));if(s.trim())tgt.push({t:'text',p:p(10,20),h:N(o,40,2.5)||2.5,s,rot:N(o,50),col,layer});break}
+   case'ATTDEF':break;
+   case'MTEXT':{const s=clean(dec(o.g.filter(x=>x[0]===3).map(x=>x[1]).join('')+G(o,1,'')));if(s.trim()){const h=N(o,40,2.5)||2.5,q=p(10,20);tgt.push({t:'text',p:{x:q.x,y:q.y-h},h,s,rot:N(o,50),col,layer})}break}
+   case'DIMENSION':{const ty=N(o,70)&7;let t=G(o,1,'');t=t==='<>'?'':clean(dec(t));let d=null;
+    if(ty===0||ty===1)d={k:ty?'ali':'lin',p1:p(13,23),p2:p(14,24),pos:p(10,20),rot:N(o,50)};
+    else if(ty===2)d={k:'ang',a1:p(13,23),b1:p(14,24),a2:p(15,25),b2:p(10,20),q:p(16,26)};
+    else if(ty===3||ty===4){const a=p(15,25),b=p(10,20),c=ty===3?mid(a,b):b,r=ty===3?D(a,b)/2:D(b,a);const q=has(o,11)?p(11,21):{x:c.x+(a.x-c.x)*1.4,y:c.y+(a.y-c.y)*1.4};d={k:ty===3?'dia':'rad',c,r,q}}
+    if(d)tgt.push({t:'dim',...d,txt:t,col,layer});else sk('DIMENSION (แบบพิกัด)');break}
+   case'LEADER':{const P=[];for(const[c,v]of o.g){if(c===10)P.push({x:+v,y:0});else if(c===20&&P.length)P[P.length-1].y=+v}if(P.length>1)tgt.push({t:'leader',pts:P,s:'',col,layer});break}
+   case'HATCH':{try{const h=parseHatch(o);if(h)tgt.push({...h,col,layer});else sk('HATCH (อ่านขอบเขตไม่ได้)')}catch(err){sk('HATCH (อ่านขอบเขตไม่ได้)')}break}
+   case'INSERT':{const xi=o.g.findIndex(x=>x[0]===1001&&x[1]==='DRAFTLINE');
+    if(xi>=0){try{const j=JSON.parse(o.g.slice(xi+1).filter(x=>x[0]===1000).map(x=>x[1]).join(''));if(j.t==='hatch'){tgt.push({t:'hatch',loops:j.loops.map(r=>r.map(([x,y])=>({x,y}))),pat:j.pat,sc:j.sc,ang:j.ang,col,layer});break}}catch(err){}}
+    tgt.push({t:'insert',name:dec(G(o,2,'')),p:p(10,20),sx:N(o,41,1),sy:N(o,42,1),rot:N(o,50),col,layer});if(N(o,70,1)>1||N(o,71,1)>1)sk('MINSERT (วางชุดเดียว)');break}
+   case'ELLIPSE':{const c=p(10,20),mx=N(o,11),my=N(o,21),k=N(o,40,1),t0=N(o,41),t1=N(o,42,Math.PI*2),pts=[];let span=t1-t0;if(span<=0)span+=Math.PI*2;
+    for(let i=0;i<=64;i++){const t=t0+span*i/64;pts.push({x:c.x+mx*Math.cos(t)-my*k*Math.sin(t),y:c.y+my*Math.cos(t)+mx*k*Math.sin(t)})}
+    const full=Math.abs(span-Math.PI*2)<1e-6;if(full)pts.pop();tgt.push({t:'poly',pts,closed:full,col,layer});break}
+   case'SPLINE':{const P=[],key=has(o,11)?[11,21]:[10,20];for(const[c,v]of o.g){if(c===key[0])P.push({x:+v,y:0});else if(c===key[1]&&P.length)P[P.length-1].y=+v}if(P.length>1)tgt.push({t:'poly',pts:P,closed:false,col,layer});sk('SPLINE (ประมาณด้วยเส้นตรง)');break}
+   default:if(o.t!=='VERTEX'&&o.t!=='SEQEND'&&o.t!=='VIEWPORT')sk(o.t)}
+  const lt=ltN(G(o,6));for(let i=n0;i<tgt.length;i++)if(!tgt[i].lt)tgt[i].lt=lt||'BYLAYER'}
+ const ref=new Set(),walk=a=>{for(const e of a)if(e.t==='insert'&&!ref.has(e.name)&&blk[e.name]){ref.add(e.name);walk(blk[e.name].ents)}};walk(out);
+ for(const n of Object.keys(blk))if(n[0]==='*'&&!ref.has(n))delete blk[n];
+ const miss=[];const keep=a=>a.filter(e=>{if(e.t==='insert'&&!blk[e.name]){miss.push(e.name);return false}return true});const res=keep(out);for(const b of Object.values(blk))b.ents=keep(b.ents);
+ if(miss.length)skip['INSERT ที่ไม่มีบล็อก']=miss.length;
+ for(const e of res)if(!lay.some(l=>l.name===e.layer))lay.push({name:e.layer,col:7,on:true,lock:false,lt:'CONTINUOUS'});
+ if(!lay.some(l=>l.name==='0'))lay.unshift({name:'0',col:7,on:true,lock:false,lt:'CONTINUOUS'});
+ return{out:res,skip,lay,hdr,blk}}
+function openText(name,txt){const{out,skip,lay,hdr,blk}=fromDXF(txt);if(!out.length){log('ไม่พบวัตถุที่อ่านได้ใน '+name);return}
+ cancel(false);pushU();ents=out;layers=lay;blocks=blk;curLayer='0';sel.clear();fname=name.replace(/\.dwg$/i,'.dxf');dirty=false;
+ const hv=(k,f,min)=>{const v=parseFloat(hdr[k]);if(isFinite(v)&&v>=min)st[f]=v};hv('$LTSCALE','lts',1e-9);hv('$DIMTXT','dt',1e-9);hv('$DIMASZ','da',1e-9);hv('$DIMDEC','dp',0);st.dp=Math.round(Math.min(8,st.dp));
+ title();renderLayers();lastProps='';zoomExt();const nb=Object.keys(blk).filter(n=>n[0]!=='*').length;
+ log('เปิด '+name+' — '+out.length+' วัตถุ, '+lay.length+' เลเยอร์'+(nb?', '+nb+' บล็อก':''));const k=Object.keys(skip);if(k.length)log('ข้าม/ประมาณ: '+k.map(x=>x+' ×'+skip[x]).join(', '));save()}
+function openFile(f){if(!f)return;if(/\.dwg$/i.test(f.name)){log('ยังเปิด DWG โดยตรงไม่ได้ — กรุณาแปลงเป็น DXF ก่อน');return}
+ const r=new FileReader();r.onload=()=>openText(f.name,String(r.result));r.onerror=()=>log('อ่านไฟล์ไม่สำเร็จ');r.readAsText(f)}
+
+/* ---------- export ---------- */
+function toSVG(){const list=ents.filter(vis),b=extents(list);if(!b)return null;const w=b[2]-b[0],h=b[3]-b[1],pad=Math.max(w,h)*.04||1,sw=Math.max(w,h)/700||.1;
+ const X=x=>f6(x-b[0]+pad),Y=y=>f6(b[3]-y+pad),A=`fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="${f6(sw)}"`;
+ const arcD=(c,r,s,e2)=>{const p=pA(c,r,s),q=pA(c,r,e2),wp=(nrm(e2)-nrm(s)+360)%360||360;if(wp>=359.999)return`M${X(c.x+r)} ${Y(c.y)}A${f6(r)} ${f6(r)} 0 1 0 ${X(c.x-r)} ${Y(c.y)}A${f6(r)} ${f6(r)} 0 1 0 ${X(c.x+r)} ${Y(c.y)}`;return`M${X(p.x)} ${Y(p.y)}A${f6(r)} ${f6(r)} 0 ${wp>180?1:0} 0 ${X(q.x)} ${Y(q.y)}`};
+ const tx=(it,c)=>`<text x="${X(it.p.x)}" y="${Y(it.p.y)}" font-size="${f6(it.h)}" font-family="sans-serif" fill="${c}"${it.rot?` transform="rotate(${f6(-it.rot)} ${X(it.p.x)} ${Y(it.p.y)})"`:''}>${esc(it.s)}</text>`;
+ const body=list.map(e=>{const c=colOf(e,'#000'),pat=ltPat(e),da=pat.length?` stroke-dasharray="${pat.map(v=>f6(Math.max(Math.abs(v)*st.lts,1e-6))).join(' ')}"`:'',S=`stroke="${c}" ${A}${da}`;
+  if(e.t==='line')return`<line x1="${X(e.a.x)}" y1="${Y(e.a.y)}" x2="${X(e.b.x)}" y2="${Y(e.b.y)}" ${S}/>`;
+  if(e.t==='poly')return`<${e.closed?'polygon':'polyline'} points="${e.pts.map(p=>X(p.x)+','+Y(p.y)).join(' ')}" ${S}/>`;
+  if(e.t==='circle')return`<circle cx="${X(e.c.x)}" cy="${Y(e.c.y)}" r="${f6(e.r)}" ${S}/>`;
+  if(e.t==='arc')return`<path d="${arcD(e.c,e.r,e.s,e.e)}" ${S}/>`;
+  if(e.t==='text')return textItems(e).map(it=>tx(it,c)).join('');
+  const G=geom(e),T=`stroke="${c}" ${A}`;return G.L.map(([a,q])=>`<line x1="${X(a.x)}" y1="${Y(a.y)}" x2="${X(q.x)}" y2="${Y(q.y)}" ${T}/>`).join('')+G.C.map(k=>`<path d="${arcD(k.c,k.r,k.s,k.e)}" ${T}/>`).join('')+G.A.map(t=>`<polygon points="${t.map(p=>X(p.x)+','+Y(p.y)).join(' ')}" fill="${c}"/>`).join('')+G.T.map(it=>tx(it,c)).join('')}).join('\n');
+ return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f6(w+2*pad)} ${f6(h+2*pad)}" width="${f6(w+2*pad)}mm" height="${f6(h+2*pad)}mm">\n<rect width="100%" height="100%" fill="#fff"/>\n${body}\n</svg>\n`}
+function toPNG(){const b=extents();if(!b)return null;const w=b[2]-b[0],h=b[3]-b[1],M=2400,k=Math.min(M/(w||1),M/(h||1))*.92,c=document.createElement('canvas');
+ c.width=Math.max(64,Math.round((w||1)*k/.92));c.height=Math.max(64,Math.round((h||1)*k/.92));const g=c.getContext('2d');
+ scene(g,c.width,c.height,{x:(b[0]+b[2])/2,y:(b[1]+b[3])/2,s:k},{bg:'#ffffff',ink:'#111111',lw:2});
+ return new Promise(r=>c.toBlob(r,'image/png'))}
+const dlP=(window.claude&&typeof claude.use==='function')?claude.use('downloads').catch(()=>null):Promise.resolve(null);
+let dlURL=null;
+async function saveFile(name,data,mime){const blob=data instanceof Blob?data:new Blob([data],{type:mime});
+ const dl=await dlP;if(dl){try{await dl.save({filename:name,data:blob});log('บันทึก '+name+' แล้ว');return true}catch(e){log('ยังไม่ได้บันทึก '+name+(e&&e.message?' ('+e.message+')':''));if(typeof data!=='string')return false}}
+ if(dlURL)URL.revokeObjectURL(dlURL);dlURL=URL.createObjectURL(blob);
+ if(dl&&typeof data==='string'){showDlg(name,data);return false}
+ const a=document.createElement('a');a.href=dlURL;a.download=name;document.body.append(a);a.click();a.remove();log('ดาวน์โหลด '+name);return true}
+function showDlg(name,text){$('#dT').textContent=name;$('#dP').textContent='ถ้าการดาวน์โหลดถูกบล็อก ให้คัดลอกข้อความนี้ไปวางในไฟล์ใหม่ แล้วตั้งชื่อลงท้ายด้วยนามสกุลเดียวกัน';
+ $('#dX').value=text;const a=$('#dA');a.href=dlURL;a.download=name;const d=$('#dlg');try{d.showModal()}catch(e){d.setAttribute('open','')}}
+async function saveDXF(){if(!ents.length){log('ยังไม่มีอะไรให้บันทึก');return}if(await saveFile(fname.replace(/\.[^.]*$/,'')+'.dxf',toDXF(),'application/dxf')){dirty=false;title()}}
+async function exp(v){if(!ents.length){log('ยังไม่มีอะไรให้ส่งออก');return}const base=fname.replace(/\.[^.]*$/,'');
+ if(v==='pdf3'||v==='pdf4'){const r=await toPDF(v==='pdf3'?'A3':'A4');if(!r)return;if(await saveFile(base+'.pdf',r.blob,'application/pdf')){const q=2.83465/r.k;log('PDF '+r.paper+' — สเกลบนกระดาษ ≈ '+(q>=1?'1:'+(+q.toPrecision(3)):(+(1/q).toPrecision(3))+':1')+' (ถ้าหน่วยในแบบเป็นมิลลิเมตร)')};return}
+ if(v==='svg')await saveFile(base+'.svg',toSVG(),'image/svg+xml');else if(v==='png'){const b=await toPNG();if(b)await saveFile(base+'.png',b,'image/png')}
+ else{const t=toDXF();dlURL&&URL.revokeObjectURL(dlURL);dlURL=URL.createObjectURL(new Blob([t]));showDlg(base+'.dxf',t)}}
+
+/* ---------- persistence ---------- */
+function save(){try{localStorage.setItem(KEY,JSON.stringify({ents,blocks,layers,curLayer,curLt,view,st,curCol,fname,dirty}))}catch(e){}}
+function restore(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&Array.isArray(d.ents)){ents=d.ents;blocks=d.blocks||{};layers=d.layers&&d.layers.length?d.layers:layers;curLayer=d.curLayer||'0';view=d.view||view;Object.assign(st,d.st||{});curCol=d.curCol||256;curLt=d.curLt||'BYLAYER';fname=d.fname||fname;dirty=!!d.dirty;return true}}catch(e){}return false}
+function sample(){const L=(name,col,lt)=>({name,col,on:true,lock:false,lt:lt||'CONTINUOUS'});layers=[L('0',7),L('ชิ้นงาน',7),L('รู',4),L('เส้นศูนย์',1,'CENTER'),L('บอกขนาด',3),L('ข้อความ',2)];
+ const B=256,o=(x,layer)=>({...x,col:B,layer,lt:'BYLAYER'});ents=[o({t:'poly',closed:true,pts:[{x:0,y:0},{x:60,y:0},{x:60,y:40},{x:0,y:40}]},'ชิ้นงาน'),
+ ...[[8,8],[52,8],[8,32],[52,32]].map(([x,y])=>o({t:'circle',c:{x,y},r:3},'รู')),
+ o({t:'circle',c:{x:30,y:20},r:10},'รู'),o({t:'arc',c:{x:30,y:20},r:14,s:20,e:160},'ชิ้นงาน'),
+ o({t:'line',a:{x:16,y:20},b:{x:44,y:20}},'เส้นศูนย์'),o({t:'line',a:{x:30,y:4},b:{x:30,y:36}},'เส้นศูนย์'),
+ o({t:'dim',k:'lin',p1:{x:0,y:0},p2:{x:60,y:0},pos:{x:30,y:-7},rot:0,txt:''},'บอกขนาด'),o({t:'dim',k:'lin',p1:{x:60,y:0},p2:{x:60,y:40},pos:{x:68,y:20},rot:90,txt:''},'บอกขนาด'),
+ o({t:'dim',k:'dia',c:{x:30,y:20},r:10,q:{x:47,y:31},txt:''},'บอกขนาด'),o({t:'leader',pts:[{x:5.9,y:34.1},{x:-6,y:46}],s:'4x Ø6'},'บอกขนาด'),
+ o({t:'text',p:{x:0,y:-17},h:3,s:'แผ่นยึด A-01 (ภาพตัวอย่าง)',rot:0},'ข้อความ')];curLayer='0';view={x:30,y:16,s:12}}
+
+/* ---------- icons & chrome ---------- */
+const IC={line:'<path d="M4 20 20 4"/><circle cx="4" cy="20" r="1.5"/><circle cx="20" cy="4" r="1.5"/>',pline:'<path d="M3 19 9 8l6 8 6-11"/>',circle:'<circle cx="12" cy="12" r="8"/><path d="M12 12l5.6-5.6"/>',arc:'<path d="M4 18a9 9 0 0 1 16 0"/>',rect:'<rect x="4" y="6" width="16" height="12"/>',polygon:'<path d="M12 3l8 6-3 10H7L4 9z"/>',text:'<path d="M5 6h14M12 6v13"/>',
+ move:'<path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/>',copy:'<rect x="8" y="8" width="12" height="12"/><path d="M4 16V4h12"/>',rotate:'<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M17 2v4h4"/>',scale:'<rect x="3" y="11" width="10" height="10"/><path d="M13 11h8V3h-8v8M17 7l4-4"/>',
+ mirror:'<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 6 3 18h6zM15 6l6 12h-6z"/>',offset:'<path d="M4 18 12 6l8 12"/><path d="M8 20l4-6 4 6" opacity=".6"/>',explode:'<path d="M4 14l5-6M11 6l5 4M18 12l2 7"/>',erase:'<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>',
+ trim:'<path d="M5 19 19 5"/><path d="M4 9h7"/><path d="M13 9h7" stroke-dasharray="2 2.2"/>',extend:'<path d="M20 3v18"/><path d="M3 12h8"/><path d="M11 12h6" stroke-dasharray="2 2.2"/><path d="m14 9 3 3-3 3"/>',fillet:'<path d="M5 21V12a7 7 0 0 1 7-7h9"/>',chamfer:'<path d="M5 21V11l6-6h10"/>',break:'<path d="M3 12h6M15 12h6"/><path d="M9 8v8M15 8v8" stroke-dasharray="2 2"/>',stretch:'<rect x="3" y="7" width="8" height="10"/><path d="M11 7h8v10h-8" stroke-dasharray="2 2"/><path d="m16 10 3 2-3 2"/>',hatch:'<rect x="4" y="4" width="16" height="16"/><path d="M4 11 11 4M4 18 18 4M11 20l9-9"/>',block:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/>',insert:'<path d="m10 6 6 3.4v6.8L10 19.6l-6-3.4V9.4z"/><path d="M19 3v6M16 6h6"/>',plot:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M7 14h10v7H7z"/>',dimlinear:'<path d="M4 9v11M20 9v11M4 15h16"/><path d="m7.5 13-3.5 2 3.5 2M16.5 13l3.5 2-3.5 2"/>',dimaligned:'<path d="M3 14 14 3M10 21 21 10"/><path d="M6.5 17.5l11-11"/><path d="m6.5 17.5 3.5-1M6.5 17.5l1-3.5M17.5 6.5l-3.5 1M17.5 6.5l-1 3.5"/>',dimradius:'<circle cx="11" cy="13" r="7"/><path d="M11 13l5-5 4-4"/><path d="m16 8-3.2.6M16 8l-.6 3.2"/>',dimdiameter:'<circle cx="12" cy="12" r="8"/><path d="M6.3 17.7 17.7 6.3"/><path d="m6.3 17.7.8-3.3M6.3 17.7l3.3-.8M17.7 6.3l-3.3.8M17.7 6.3l-.8 3.3"/>',dimangular:'<path d="M4 20h16M4 20 15 5"/><path d="M13 20a9 9 0 0 0-3-6.7"/>',leader:'<path d="M4 20 12 10h8"/><path d="m4 20 1-3.8M4 20l3.7-1.3"/>',mtext:'<path d="M4 5h16M4 10h16M4 15h16M4 20h9"/>',dist:'<path d="M3 16h18M3 12v8M21 12v8M7 16v-2M11 16v-3M15 16v-2"/>',id:'<path d="M12 3v6M12 15v6M3 12h6M15 12h6"/><circle cx="12" cy="12" r="2"/>',zoom:'<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6M7 10h6M10 7v6"/>',pan:'<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-7.5a1.5 1.5 0 0 1 3 0V12m0-5.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 14.5a1.5 1.5 0 0 1 2.4-1.8L8 15"/>',
+ new:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',open:'<path d="M3 7h6l2 2h10v10H3z"/>',save:'<path d="M5 3h12l3 3v15H5z"/><path d="M8 3v5h8V3M8 21v-7h8v7"/>',export:'<path d="M5 3h9l5 5v13H5z"/><path d="M12 11v7M9 15l3 3 3-3"/>',undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',redo:'<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+ ext:'<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="8" y="8" width="8" height="8"/>',layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',tools:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/>'};
+const ic=k=>`<svg class="i" viewBox="0 0 24 24">${IC[k]}</svg>`;
+const QAT=[['new','ใหม่','new'],['open','เปิด','open'],['save','บันทึก DXF','save'],['export','ส่งออก PDF (A4)','#pdf4'],['plot','พิมพ์ / PDF ตามสเกล (Ctrl+P)','plot'],0,['undo','เลิกทำ (Ctrl+Z)','undo'],['redo','ทำซ้ำ (Ctrl+Y)','redo'],0,['ext','ซูมทั้งหมด','zoom e'],['pan','เลื่อนมุมมอง','pan'],['zoom','ซูมหน้าต่าง','zoom w'],0,['dist','วัดระยะ','dist'],['tools','แสดง/ซ่อนชุดเครื่องมือ','#L'],['layers','แสดง/ซ่อนเลเยอร์และคุณสมบัติ','#R'],0,['help','คำสั่งทั้งหมด','help']];
+$('#qat').innerHTML=QAT.map(q=>q?`<button class="qb" data-run="${q[2]}"${q[2]==='pan'?' data-c="pan"':''} title="${q[1]}" aria-label="${q[1]}">${ic(q[0])}</button>`:'<span class="qs"></span>').join('')+'<span class="brand">DraftLine CAD</span>';
+const SECS=[['วาด',[['line','เส้นตรง (L)'],['pline','เส้นต่อเนื่อง (PL)'],['circle','วงกลม (C)'],['rect','สี่เหลี่ยม (REC)']],[['arc','ส่วนโค้ง 3 จุด (A)'],['polygon','รูปหลายเหลี่ยม (POL)']]],
+ ['แก้ไข',[['move','ย้าย (M)']],[['trim','ตัดเส้น (TR)'],['extend','ยืดเส้น (EX)'],['fillet','ลบมุมโค้ง (F)'],['chamfer','ลบมุมตรง (CHA)'],['break','แบ่งเส้น (BR)'],['stretch','ยืดด้วยกรอบ (S)'],['copy','คัดลอก (CO)'],['rotate','หมุน (RO)'],['scale','ย่อ/ขยาย (SC)'],['mirror','สะท้อน (MI)'],['offset','ออฟเซ็ต (O)'],['explode','แยกเส้นต่อเนื่อง (X)'],['erase','ลบ (E)']]],
+ ['บอกขนาด',[['dimlinear','บอกขนาดเชิงเส้น (DLI)'],['dimaligned','บอกขนาดแนวเอียง (DAL)'],['dimradius','บอกรัศมี (DRA)'],['dimangular','บอกมุม (DAN)']],[['dimdiameter','บอกเส้นผ่านศูนย์กลาง (DDI)'],['leader','เส้นชี้พร้อมข้อความ (LE)']]],
+ ['แฮตช์และบล็อก',[['hatch','แฮตช์ (H)'],['block','สร้างบล็อก (B)'],['insert','แทรกบล็อก (I)']],[]],
+ ['ข้อความ',[['text','ข้อความ (T)'],['mtext','ข้อความหลายบรรทัด (MT)']],[]],['สอบถาม',[['dist','วัดระยะ (DI)']],[['id','พิกัดจุด (ID)']]]];
+$('#tools').innerHTML=SECS.map(([t,big,sm])=>`<details class="sec" open><summary>${t}</summary><div class="tg2">${big.map(b=>`<button class="tl" data-c="${b[0]}" data-run="${b[0]}" title="${b[1]}" aria-label="${b[1]}"><svg viewBox="0 0 24 24">${IC[b[0]]}</svg></button>`).join('')}${sm.length?'<div style="flex-basis:100%;height:0"></div>':''}${sm.map(b=>`<button class="tl s" data-c="${b[0]}" data-run="${b[0]}" title="${b[1]}" aria-label="${b[1]}"><svg viewBox="0 0 24 24">${IC[b[0]]}</svg></button>`).join('')}</div></details>`).join('');
+const MENUS={'ไฟล์':[['ใหม่','new','Ctrl+N'],['เปิด DXF…','open','Ctrl+O'],['บันทึก DXF','save','Ctrl+S'],0,['พิมพ์ / PDF ตามสเกล…','plot','Ctrl+P'],['ส่งออก PDF (A4)','#pdf4'],['ส่งออก PDF (A3)','#pdf3'],['ส่งออก SVG','#svg'],['ส่งออก PNG','#png'],['คัดลอกข้อความ DXF','#copy']],
+ 'แก้ไข':[['เลิกทำ','undo','Ctrl+Z'],['ทำซ้ำ','redo','Ctrl+Y'],0,['เลือกทั้งหมด','all','Ctrl+A'],['ลบ','erase','Del']],
+ 'มุมมอง':[['ซูมทั้งหมด','zoom e'],['ซูมหน้าต่าง','zoom w'],['ซูมเข้า','#zin'],['ซูมออก','#zout'],['เลื่อนมุมมอง','pan'],0,['กริด','grid','F7'],['ชุดเครื่องมือ','#L'],['เลเยอร์และคุณสมบัติ','#R']],
+ 'วาด':[['เส้นตรง','line','L'],['เส้นต่อเนื่อง','pline','PL'],['วงกลม','circle','C'],['ส่วนโค้ง 3 จุด','arc','A'],['สี่เหลี่ยม','rect','REC'],['รูปหลายเหลี่ยม','polygon','POL'],['ข้อความ','text','T'],['ข้อความหลายบรรทัด','mtext','MT'],0,['แฮตช์','hatch','H']],
+ 'บอกขนาด':[['เชิงเส้น (แนวนอน/แนวตั้ง)','dimlinear','DLI'],['แนวเอียง','dimaligned','DAL'],['รัศมี','dimradius','DRA'],['เส้นผ่านศูนย์กลาง','dimdiameter','DDI'],['มุม','dimangular','DAN'],0,['เส้นชี้พร้อมข้อความ','leader','LE']],
+ 'แทรก':[['สร้างบล็อก…','block','B'],['แทรกบล็อก…','insert','I']],
+ 'แก้ไขรูป':[['ย้าย','move','M'],['คัดลอก','copy','CO'],['หมุน','rotate','RO'],['ย่อ/ขยาย','scale','SC'],['สะท้อน','mirror','MI'],['ออฟเซ็ต','offset','O'],['แยกเส้นต่อเนื่อง','explode','X'],['ลบ','erase','E'],0,['ตัดเส้น','trim','TR'],['ยืดเส้น','extend','EX'],['ลบมุมโค้ง','fillet','F'],['ลบมุมตรง','chamfer','CHA'],['แบ่งเส้น','break','BR'],['ยืดด้วยกรอบ','stretch','S']],
+ 'รูปแบบ':[['เลเยอร์…','layer','LA'],['สี…','color','COL'],['ชนิดเส้น…','linetype','LT'],['สเกลชนิดเส้น…','ltscale','LTS']],
+ 'เครื่องมือ':[['วัดระยะ','dist','DI'],['พิกัดจุด','id','ID'],0,['จุดสแนปวัตถุ','osnap','F3'],['ออร์โธ','ortho','F8'],['สแนปกริด','snap','F9']],
+ 'ช่วยเหลือ':[['รายการคำสั่ง','help','?']]};
+$('#mbar').innerHTML=Object.keys(MENUS).map(k=>`<button class="mi" data-m="${k}">${k}</button>`).join('');
+const menu=$('#menu'),cxm=$('#ctx');let openM=null;
+const items=a=>a.map(x=>x?`<button data-run="${x[1]}">${x[0]}<span>${x[2]||''}</span></button>`:'<hr>').join('');
+function closeMenus(){menu.classList.remove('on');cxm.classList.remove('on');document.querySelectorAll('.mi.open').forEach(b=>b.classList.remove('open'));openM=null}
+$('#mbar').addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;if(openM===b){closeMenus();return}closeMenus();openM=b;b.classList.add('open');menu.innerHTML=items(MENUS[b.dataset.m]);
+ const r=b.getBoundingClientRect();menu.style.left=Math.min(r.left,innerWidth-230)+'px';menu.style.top=r.bottom+'px';menu.classList.add('on')});
+$('#mbar').addEventListener('mouseover',e=>{const b=e.target.closest('.mi');if(openM&&b&&b!==openM)b.click()});
+function showCtx(x,y){const a=running?[['ตกลง (Enter)','#enter'],['ยกเลิก (Esc)','#esc']]:
+ [...(lastCmd?[['ทำซ้ำ '+lastCmd.toUpperCase(),lastCmd]]:[]),0,['เลิกทำ','undo','Ctrl+Z'],['ทำซ้ำ','redo','Ctrl+Y'],0,['เลื่อนมุมมอง','pan'],['ซูมทั้งหมด','zoom e'],0,['เลือกทั้งหมด','all','Ctrl+A'],...(sel.size?[['ย้าย','move'],['คัดลอก','copy'],['ลบ','erase','Del'],['ยกเลิกการเลือก','#desel']]:[])];
+ cxm.innerHTML=items(a.filter((v,i)=>v||i));cxm.classList.add('on');cxm.style.left=Math.min(x,innerWidth-cxm.offsetWidth-6)+'px';cxm.style.top=Math.min(y,innerHeight-cxm.offsetHeight-6)+'px'}
+function act(r){closeMenus();if(!r)return;
+ if(r[0]!=='#'){queue=[];submit(r);if(matchMedia('(pointer:fine)').matches)cmdIn.focus();return}
+ ({'#svg':()=>exp('svg'),'#pdf4':()=>exp('pdf4'),'#pdf3':()=>exp('pdf3'),'#png':()=>exp('png'),'#copy':()=>exp('copy'),'#zin':()=>zoomAt(1.4),'#zout':()=>zoomAt(1/1.4),'#enter':()=>submit(''),'#esc':()=>cancel(true),'#desel':()=>{sel.clear();req()},
+  '#L':()=>{$('#sideL').classList.toggle('show');$('#sideR').classList.remove('show')},'#R':()=>{$('#sideR').classList.toggle('show');$('#sideL').classList.remove('show')}})[r]()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-run]');if(b){e.preventDefault();act(b.dataset.run);return}if(!e.target.closest('.menu,.ctx,.mi'))closeMenus()});
+$('#tNew').onclick=()=>act('new');$('#cHome').onclick=$('#cTop').onclick=()=>zoomExt();
+$('#cHist').onclick=()=>$('#cl').classList.toggle('big');
+$('#file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+$('#dK').onclick=()=>$('#dlg').close();$('#dC').onclick=async()=>{try{await navigator.clipboard.writeText($('#dX').value);$('#dC').textContent='คัดลอกแล้ว'}catch(e){$('#dX').select();$('#dC').textContent='กด Ctrl+C'}setTimeout(()=>$('#dC').textContent='คัดลอก',1600)};
+document.querySelectorAll('.sb[data-k]').forEach(b=>b.onclick=()=>tog(b.dataset.k));
+$('#zIn').onclick=()=>zoomAt(1.4);$('#zOut').onclick=()=>zoomAt(1/1.4);
+
+/* ---------- canvas input ---------- */
+function pickAt(w){let best=null,bd=7/view.s;for(const e of ents){if(!edit(e))continue;const b=bbox(e);if(w.x<b[0]-bd||w.x>b[2]+bd||w.y<b[1]-bd||w.y>b[3]+bd)continue;const d=hitD(e,w);if(d<bd){bd=d;best=e}}return best}
+function winSel(a,b,cross){const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y),inn=p=>p.x>=x0&&p.x<=x1&&p.y>=y0&&p.y<=y1;
+ return ents.filter(e=>{if(!edit(e))return false;const q=bbox(e);if(q[0]>=x0&&q[2]<=x1&&q[1]>=y0&&q[3]<=y1)return true;if(!cross||q[2]<x0||q[0]>x1||q[3]<y0||q[1]>y1)return false;return samples(e).some(inn)})}
+const pos=e=>{const r=cv.getBoundingClientRect();mouse.sx=e.clientX-r.left;mouse.sy=e.clientY-r.top};
+function clickAt(shift){const w=toW(mouse.sx,mouse.sy);
+ if(pending&&pending.kind==='point'){updCursor();lastPt=cur;done({pt:cur});return}
+ if(pending&&pending.kind==='pick'){const e=pickAt(w);if(e)done({ent:e,pt:w});return}
+ const e=pickAt(w);if(e){if(shift)sel.delete(e);else sel.add(e)}else if(!pending&&!shift)sel.clear();req()}
+cv.addEventListener('pointerdown',e=>{pos(e);mouse.in=true;closeMenus();cv.setPointerCapture(e.pointerId);
+ if(e.button===2)return;
+ if(e.button===1||(e.button===0&&(e.altKey||panMode))){e.preventDefault();drag={pan:true,sx:mouse.sx,sy:mouse.sy,vx:view.x,vy:view.y};return}
+ if(e.button!==0)return;
+ if(!pending&&sel.size){const g=gripAt();if(g){gripT=g;drag={grip:true,sx:mouse.sx,sy:mouse.sy};run('grip');return}}
+ if(e.pointerType==='mouse'&&pending&&(pending.kind==='point'||pending.kind==='pick')){clickAt(e.shiftKey);return}
+ drag={sx:mouse.sx,sy:mouse.sy,vx:view.x,vy:view.y,touch:e.pointerType!=='mouse',shift:e.shiftKey}});
+cv.addEventListener('pointermove',e=>{pos(e);mouse.in=true;
+ if(drag){const dx=mouse.sx-drag.sx,dy=mouse.sy-drag.sy,far=Math.hypot(dx,dy)>5;
+  if(drag.pan||(drag.touch&&far&&!drag.win)){drag.pan=true;view.x=drag.vx-dx/view.s;view.y=drag.vy+dy/view.s}
+  else if(far&&!drag.touch&&(!pending||pending.kind==='select'))drag.win=true}
+ updCursor();req()});
+cv.addEventListener('pointerup',e=>{pos(e);const d=drag;drag=null;if(!d)return;
+ if(d.pan){save();req();return}
+ if(d.grip){if(Math.hypot(mouse.sx-d.sx,mouse.sy-d.sy)>5&&pending&&pending.kind==='point')clickAt(false);return}
+ if(d.win){const s=winSel(toW(d.sx,d.sy),toW(mouse.sx,mouse.sy),mouse.sx<d.sx);s.forEach(x=>d.shift?sel.delete(x):sel.add(x));req();return}
+ if(Math.hypot(mouse.sx-d.sx,mouse.sy-d.sy)<=5)clickAt(d.shift);
+ if(e.pointerType==='mouse')cmdIn.focus({preventScroll:true})});
+cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){mouse.in=false;req()}});
+cv.addEventListener('contextmenu',e=>{e.preventDefault();showCtx(e.clientX,e.clientY)});
+cv.addEventListener('wheel',e=>{e.preventDefault();pos(e);zoomAt(Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0016)),mouse.sx,mouse.sy);updCursor()},{passive:false});
+cv.addEventListener('dblclick',e=>{if(e.button===1)zoomExt()});
+cv.addEventListener('dblclick',async e=>{if(e.button!==0||running||pending)return;pos(e);const en=pickAt(toW(mouse.sx,mouse.sy));if(!en)return;
+ if(en.t==='text'||en.t==='leader'){const r=await mtDialog(en.s,en.h||st.dt,'แก้ข้อความ');if(r){pushU();replace([en],[clone(en,en.t==='text'?{s:r.s,h:r.h}:{s:r.s})]);lastProps='';save();req()}}
+ else if(en.t==='dim'){const r=await mtDialog(en.txt||'<>',st.dt,'แก้ข้อความบอกขนาด (<> = ค่าที่วัดได้)');if(r){pushU();replace([en],[clone(en,{txt:r.s.trim()==='<>'?'':r.s})]);lastProps='';save();req()}}});
+
+function hot(e){const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey,typing=e.target===cmdIn&&cmdIn.value;
+ if(mod&&k==='z'&&!typing){e.preventDefault();run(e.shiftKey?'redo':'undo');return true}
+ if(mod&&k==='y'&&!typing){e.preventDefault();run('redo');return true}
+ if(mod&&k==='s'){e.preventDefault();saveDXF();return true}
+ if(mod&&k==='p'){e.preventDefault();run('plot');return true}
+ if(mod&&k==='o'){e.preventDefault();$('#file').click();return true}
+ if(mod&&k==='a'&&!typing){e.preventDefault();ents.filter(edit).forEach(x=>sel.add(x));req();return true}
+ if(e.key==='Delete'&&!typing&&!running&&sel.size){e.preventDefault();run('erase');return true}
+ const F={F3:'osnap',F7:'grid',F8:'ortho',F9:'snap'}[e.key];if(F){e.preventDefault();tog(F);return true}return false}
+cmdIn.addEventListener('keydown',e=>{
+ if(e.key==='Enter'||(e.key===' '&&!cmdIn.value&&!(pending&&pending.kind==='text'))){e.preventDefault();submit(cmdIn.value);return}
+ if(e.key==='Escape'){e.preventDefault();cmdIn.value='';closeMenus();$('#cl').classList.remove('big');cancel(true);return}
+ if(!pending&&(e.key==='ArrowUp'||e.key==='ArrowDown')&&hist.length){e.preventDefault();hi=Math.max(0,Math.min(hist.length,hi+(e.key==='ArrowUp'?-1:1)));cmdIn.value=hist[hi]||'';return}
+ hot(e)});
+document.addEventListener('keydown',e=>{const tg=e.target.tagName;if(e.target===cmdIn||tg==='TEXTAREA'||tg==='SELECT'||tg==='INPUT'||$('#dlg').open||$('#mtd').open||$('#pl').open)return;
+ if(e.key==='Escape'){closeMenus();$('#cl').classList.remove('big');cancel(true);return}
+ if((e.key==='Enter'||e.key===' ')&&tg!=='BUTTON'&&tg!=='A'&&tg!=='SUMMARY'){e.preventDefault();submit('');return}
+ if(hot(e))return;if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey)cmdIn.focus()});
+const wrap=$('#wrap');let dc=0;
+wrap.addEventListener('dragenter',e=>{e.preventDefault();dc++;$('#drop').classList.add('on')});
+wrap.addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('#drop').classList.remove('on')}});
+wrap.addEventListener('dragover',e=>e.preventDefault());
+wrap.addEventListener('drop',e=>{e.preventDefault();dc=0;$('#drop').classList.remove('on');openFile(e.dataTransfer.files[0])});
+const ro=new ResizeObserver(()=>{draw()});ro.observe(wrap);
+addEventListener('beforeunload',save);
+
+const had=restore();if(!had)sample();title();syncT();renderLayers();
+log('คลิกที่พื้นที่วาดแล้วพิมพ์คำสั่ง เช่น  line 0,0 @10,0 @0,5 c  ·  circle 5,2 1  ·  zoom e');
+log(had?'กู้คืนงานล่าสุดจากเบราว์เซอร์นี้แล้ว':'เปิดภาพตัวอย่างไว้ให้ลอง — กด + หรือ ไฟล์ › ใหม่ เพื่อเริ่มกระดาษเปล่า');
+setPrompt();draw();if(!had)zoomExt();
+}
+</script>
+</body>
+</html>
